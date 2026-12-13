@@ -29,6 +29,8 @@ export interface NodeResult {
   meta: VideoMeta;
   captions?: { lang: string; auto: boolean; segments: Segment[] };
   audio?: { parts: { idx: number; offset: number; duration: number }[] };
+  /** Speech-to-text already done on the node's own GPU. */
+  stt?: { language?: string; segments: Segment[]; engine?: string };
 }
 
 export interface FetchJob {

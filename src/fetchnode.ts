@@ -9,6 +9,8 @@
  *   NODE_ID        name shown in the admin page (default: hostname)
  *   NODE_CAPACITY  parallel jobs (default 3)
  *   YTDLP_PROXY, YTDLP_COOKIES, YTDLP_COOKIES_FROM_BROWSER   optional, see README
+ *   LOCAL_STT=1    transcribe on this machine's GPU while it is free (scripts/whisper_worker.py);
+ *                  otherwise audio goes to the service's Workers AI. LOCAL_STT_MAX_WAITING (default 1).
  */
 import { lookup } from "node:dns/promises";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -16,6 +18,7 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { isIP } from "node:net";
 import { config } from "./config.js";
+import { LocalStt } from "./localstt.js";
 import { run } from "./run.js";
 import { parseSubtitles } from "./vtt.js";
 import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, toMeta, type RawInfo } from "./ytdlp.js";
@@ -26,6 +29,7 @@ const TOKEN = process.env.NODE_TOKEN || "";
 const NODE_ID = (process.env.NODE_ID || hostname()).replace(/[^\w.-]/g, "").slice(0, 64);
 const CAPACITY = Number(process.env.NODE_CAPACITY || 3);
 const PART_SECONDS = 300;
+const localStt = process.env.LOCAL_STT === "1" ? new LocalStt(undefined, undefined, (...a) => log(...a)) : null;
 
 interface Job {
   id: string;
@@ -226,6 +230,21 @@ async function handle(job: Job) {
     }
     const total = meta.duration || (await audioDuration(join(dir, "audio.mp3")));
     if (total && total > job.maxDurationSec) throw tooLong(total, job.maxDurationSec, "audio");
+    if (localStt?.accepts()) {
+      progress("transcribe-local");
+      try {
+        const stt = await localStt.transcribe(join(dir, "audio.mp3"), total || 60, job.lang);
+        send({
+          t: "done",
+          id: job.id,
+          result: { meta: { ...slimMeta, duration: slimMeta.duration ?? (total || undefined) }, stt: { language: stt.language, segments: stt.segments, engine: localStt.info } },
+        });
+        log(`job ${job.id} local-stt ${Date.now() - t0} ms ${job.url}`);
+        return;
+      } catch (e) {
+        log(`local stt failed, uploading instead: ${(e as Error).message.slice(0, 200)}`);
+      }
+    }
     progress("upload");
     await Promise.all(parts.map((p, i) => upload(job.id, i, p.path)));
     const partsOut = parts.map((p, i) => ({
@@ -262,11 +281,13 @@ if (!CLERK_URL || !TOKEN) {
   console.error("Set CLERK_URL and NODE_TOKEN.");
   process.exit(2);
 }
-log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"}`);
+log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"} local-stt=${localStt ? "on" : "off"}`);
+localStt?.start();
 await updateYtdlp();
 setInterval(updateYtdlp, 24 * 3600 * 1000);
 connect();
 process.on("SIGTERM", () => {
   log(`stopping (${active} active jobs)`);
+  localStt?.stop();
   process.exit(0);
 });

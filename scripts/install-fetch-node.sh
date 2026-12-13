@@ -3,6 +3,7 @@
 #
 #   CLERK_URL=https://clerk.example.workers.dev NODE_TOKEN=... NODE_ID=trinity ./scripts/install-fetch-node.sh
 #
+# Add LOCAL_STT=1 on a machine with an NVIDIA GPU: it transcribes on the GPU while it is free.
 # The token is written to ~/.config/clerk/node.env with mode 600, never into the unit file.
 set -euo pipefail
 
@@ -30,6 +31,7 @@ NODE_ID=$NODE_ID
 NODE_CAPACITY=$NODE_CAPACITY
 PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
 ${YTDLP_PROXY:+YTDLP_PROXY=$YTDLP_PROXY}
+${LOCAL_STT:+LOCAL_STT=$LOCAL_STT}
 EOF
 umask 022
 

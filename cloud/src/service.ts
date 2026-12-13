@@ -103,6 +103,18 @@ export async function getTranscript(
         text: segmentsToText(r.captions.segments),
         fetchedAt: new Date().toISOString(),
       };
+    } else if (r.stt) {
+      const segments = (r.stt.segments || [])
+        .filter((x) => typeof x?.text === "string" && Number.isFinite(x.start) && Number.isFinite(x.end))
+        .map((x) => ({ start: x.start, end: x.end, text: x.text.slice(0, 5000) }));
+      transcript = {
+        ...r.meta,
+        source: "whisper",
+        transcriptLang: r.stt.language,
+        segments,
+        text: segmentsToText(segments),
+        fetchedAt: new Date().toISOString(),
+      };
     } else if (r.audio && r.audio.parts.length) {
       const ranAs = out.jobId ?? job.id;
       const stt = await transcribeParts(env, ranAs, r.audio.parts, opts.lang);

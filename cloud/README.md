@@ -18,7 +18,8 @@ MCP client ──OAuth + /mcp──▶ Worker (this folder) ──▶ R2 cache h
   `get_transcript`, `search_transcript`, `account_status`, website pages, `/status`, `/admin`.
 - **Fetch nodes** (`../src/fetchnode.ts`): run yt-dlp on a home network, because video sites block
   data-center IPs. A node connects out to the Worker, so it needs no open port. Captions go back as
-  text. Audio goes up in 5-minute parts.
+  text. A node with a GPU and `LOCAL_STT=1` transcribes audio itself while at most one job waits.
+  Otherwise, or if its Whisper worker fails, audio goes up in 5-minute parts for Workers AI.
 - **Storage**: D1 (users, monthly usage, request log), R2 (`t/` transcripts, `tmp/` audio parts),
   KV (OAuth grants, too-long cache).
 
@@ -60,7 +61,9 @@ npm ci && npm run build
 CLERK_URL=https://<your worker> NODE_TOKEN=<same token> NODE_ID=trinity NODE_CAPACITY=3 node dist/fetchnode.js
 ```
 
-Optional: `YTDLP_PROXY` (route downloads through a proxy), `YTDLP_COOKIES` (a cookies.txt file).
+Optional: `YTDLP_PROXY` (route downloads through a proxy), `YTDLP_COOKIES` (a cookies.txt file),
+`LOCAL_STT=1` (NVIDIA GPU: transcribe on the node while its queue is short, else Workers AI does it.
+See `docs/gpu-loadtest-trinity.md`: a GTX 1650 does about 8.5 one-minute reels per minute).
 Run it as a systemd service so it restarts. `/status` shows how many nodes are online.
 
 ## Test locally

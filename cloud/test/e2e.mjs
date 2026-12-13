@@ -96,6 +96,13 @@ if (process.env.MERGE_URL) {
   assert(!a.isError && !b.isError && !c.isError && a.text === b.text && b.text === c.text, "three requests at once for one new video all succeed");
 }
 
+if (process.env.PAR_URLS) {
+  const urls = process.env.PAR_URLS.split(",");
+  const rs = await Promise.all(urls.map((u) => call("get_transcript", { url: u })));
+  rs.forEach((x, i) => console.log(`   parallel ${i}: ${x.ms} ms ${x.isError ? "ERROR " : ""}${x.text.split("## Transcript")[1]?.trim().slice(0, 80)}`));
+  assert(rs.every((x) => !x.isError), `${urls.length} different videos at once all succeed`);
+}
+
 // 6. Refresh token
 const ref = await (await fetch(`${BASE}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
   body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tok.refresh_token, client_id: reg.client_id }) })).json();

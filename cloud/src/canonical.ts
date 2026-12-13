@@ -3,6 +3,9 @@ const TRACKING = /^(utm_|igsh|igshid|si$|feature$|fbclid|ref$|ref_src|share_|_r$
 
 export function normalizeUrl(input: string): URL {
   const raw = input.trim().replace(/^<|>$/g, "");
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) && !/^https?:\/\//i.test(raw)) {
+    throw new ClerkError("BAD_URL", "Only http and https links are supported.");
+  }
   let u: URL;
   try {
     u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);

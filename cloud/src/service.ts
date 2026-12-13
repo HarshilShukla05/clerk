@@ -104,9 +104,10 @@ export async function getTranscript(
         fetchedAt: new Date().toISOString(),
       };
     } else if (r.audio && r.audio.parts.length) {
-      const stt = await transcribeParts(env, job.id, r.audio.parts, opts.lang);
+      const ranAs = out.jobId ?? job.id;
+      const stt = await transcribeParts(env, ranAs, r.audio.parts, opts.lang);
       // A shared result is read by several requests: the tmp/ lifecycle rule removes it later.
-      if (!out.shared) ctx.waitUntil(env.STORE.delete(r.audio.parts.map((p) => `tmp/${job.id}/${p.idx}`)));
+      if (!out.shared) ctx.waitUntil(env.STORE.delete(r.audio.parts.map((p) => `tmp/${ranAs}/${p.idx}`)));
       transcript = {
         ...r.meta,
         duration: r.meta.duration ?? r.audio.parts.reduce((a, p) => a + p.duration, 0),

@@ -88,6 +88,14 @@ for (const extra of (process.env.URLS || "").split(",").filter(Boolean)) {
   if (!r.isError) assert(!again.isError && again.ms < r.ms, `second request hits the cache (${again.ms} ms vs ${r.ms} ms)`);
 }
 
+if (process.env.MERGE_URL) {
+  const u = process.env.MERGE_URL;
+  const [a, b, c] = await Promise.all([call("get_transcript", { url: u }), call("get_transcript", { url: u }), call("get_transcript", { url: u })]);
+  console.log(`   merged calls: ${a.ms} / ${b.ms} / ${c.ms} ms`);
+  for (const x of [a, b, c]) console.log("   ->", x.isError, x.text.slice(0, 160).replace(/\n/g, " | "));
+  assert(!a.isError && !b.isError && !c.isError && a.text === b.text && b.text === c.text, "three requests at once for one new video all succeed");
+}
+
 // 6. Refresh token
 const ref = await (await fetch(`${BASE}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
   body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tok.refresh_token, client_id: reg.client_id }) })).json();

@@ -20,7 +20,7 @@ interface Pending {
 }
 
 export type DispatchOutcome =
-  | { ok: true; result: NodeResult; nodeId: string; shared?: boolean }
+  | { ok: true; result: NodeResult; nodeId: string; shared?: boolean; /** The job that ran (the first request's job when merged). */ jobId?: string }
   | { ok: false; code: string; message: string; nodeId?: string; duration?: number };
 
 /** No message from the node for this long = the job is lost. Progress messages reset it. */
@@ -134,7 +134,7 @@ export class Dispatcher extends DurableObject<Env> {
     if (p.job.mergeKey && this.byKey.get(p.job.mergeKey) === id) this.byKey.delete(p.job.mergeKey);
     const shared = p.waiters.length > 1;
     const out: DispatchOutcome = outcome.ok
-      ? { ...outcome, shared }
+      ? { ...outcome, shared, jobId: p.job.id }
       : { ...outcome, nodeId: outcome.nodeId ?? (p.nodeId || undefined) };
     for (const w of p.waiters) w(out);
   }

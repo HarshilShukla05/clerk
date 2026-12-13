@@ -5,7 +5,7 @@ Run through uv so the dependencies install on first use:
 
 Env:
     WHISPER_DEVICE        auto (default) | cuda | cpu
-    WHISPER_COMPUTE_TYPE  auto (default) | float16 | int8_float16 | int8 ...
+    WHISPER_COMPUTE_TYPE  auto (default: int8_float16 on a GPU) | float16 | int8_float16 | int8 ...
 For GPU without system CUDA libs, also add:  --with nvidia-cublas-cu12 --with "nvidia-cudnn-cu12==9.*"
 """
 import glob
@@ -47,8 +47,14 @@ def main() -> None:
     lang = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
     device = os.environ.get("WHISPER_DEVICE", "auto")
     compute_type = os.environ.get("WHISPER_COMPUTE_TYPE", "auto")
+    if compute_type == "auto" and device in ("auto", "cuda"):
+        import ctranslate2
+
+        if ctranslate2.get_cuda_device_count() > 0:
+            # Measured on a GTX 1650: int8_float16 is 4.3x faster than float16 with the same text.
+            compute_type = "int8_float16"
     model = WhisperModel(model_name, device=device, compute_type=compute_type)
-    print(f"faster-whisper: model={model_name} device={model.model.device}", file=sys.stderr)
+    print(f"faster-whisper: model={model_name} device={model.model.device} compute={compute_type}", file=sys.stderr)
     segments, info = model.transcribe(audio, language=lang, vad_filter=True)
     out = {
         "language": info.language,

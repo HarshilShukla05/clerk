@@ -15,8 +15,16 @@ on:
         type: string
       workers:
         description: Model workers to try
-        default: "1,2,3"
+        default: "1,2"
         type: string
+      compute:
+        description: CTranslate2 compute type
+        default: int8_float16
+        type: string
+      single:
+        description: Also compare float16 and int8 one request at a time
+        default: false
+        type: boolean
   push:
     branches: [claude/gpu-loadtest]
     paths: [scripts/gpu_loadtest.py, .github/workflows/gpu-loadtest.yml]
@@ -31,7 +39,7 @@ concurrency:
 jobs:
   loadtest:
     runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["self-hosted","Linux","X64"]') }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -62,7 +70,9 @@ jobs:
         shell: bash
         env:
           LT_LEVELS: ${{ inputs.levels || '1,2,4,8,16' }}
-          LT_WORKERS: ${{ inputs.workers || '1,2,3' }}
+          LT_WORKERS: ${{ inputs.workers || '1,2' }}
+          LT_COMPUTE: ${{ inputs.compute || 'int8_float16' }}
+          LT_SINGLE: ${{ inputs.single && '1' || '0' }}
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           uv run --no-project --with faster-whisper --with "av<16" --with nvidia-cublas-cu12 --with "nvidia-cudnn-cu12==9.*" \

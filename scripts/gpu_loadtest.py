@@ -30,6 +30,9 @@ LEVELS = [int(x) for x in os.environ.get("LT_LEVELS", "1,2,4,8,16").split(",")]
 WORKERS = [int(x) for x in os.environ.get("LT_WORKERS", "1,2,3").split(",")]
 CLIP = int(os.environ.get("LT_CLIP_SECONDS", "60"))
 SLO = float(os.environ.get("LT_SLO_FACTOR", "2.5"))
+COMPUTE = os.environ.get("LT_COMPUTE", "int8_float16")
+SINGLE = os.environ.get("LT_SINGLE", "1") == "1"
+BATCHES = [int(x) for x in os.environ.get("LT_BATCHES", "1,4,8,16").split(",")]
 
 
 def log(*a):
@@ -199,10 +202,10 @@ def main():
     log(f"source {total:.0f} s, {len(clips)} clips of {CLIP} s, long clip {long_len} s")
     mon = GpuMonitor()
     time.sleep(1)
-    report = {"gpu": gpu, "model": MODEL, "clip_seconds": CLIP, "slo_factor": SLO, "single": [], "concurrency": [], "batched": []}
+    report = {"gpu": gpu, "model": MODEL, "compute_type": COMPUTE, "clip_seconds": CLIP, "slo_factor": SLO, "single": [], "concurrency": [], "batched": []}
 
     # 1. One request at a time: compute type and beam size.
-    for ct in ("float16", "int8_float16"):
+    for ct in (("float16", "int8_float16") if SINGLE else ()):
         try:
             t0 = time.time()
             m = WhisperModel(MODEL, device="cuda", compute_type=ct)
@@ -226,10 +229,10 @@ def main():
             log("single", ct, "FAILED", e)
         time.sleep(2)
 
-    # 2. Many requests at once, with 1..3 parallel model workers (float16, beam 5 = production setting).
+    # 2. Many requests at once, with 1..3 parallel model workers (beam 5 = production setting).
     for w in WORKERS:
         try:
-            m = WhisperModel(MODEL, device="cuda", compute_type="float16", num_workers=w)
+            m = WhisperModel(MODEL, device="cuda", compute_type=COMPUTE, num_workers=w)
             transcribe(m, clips[0])
         except Exception as e:  # noqa: BLE001
             report["concurrency"].append({"workers": w, "error": f"{type(e).__name__}: {str(e)[:300]}"})
@@ -251,9 +254,9 @@ def main():
 
     # 3. One long video, batched pipeline (how fast a 10-minute video comes back).
     try:
-        m = WhisperModel(MODEL, device="cuda", compute_type="float16")
+        m = WhisperModel(MODEL, device="cuda", compute_type=COMPUTE)
         pipe = BatchedInferencePipeline(model=m)
-        for bs in (1, 4, 8, 16):
+        for bs in BATCHES:
             t0 = time.time()
             try:
                 segs, _ = pipe.transcribe(long_clips[0], batch_size=bs, vad_filter=True)
@@ -290,7 +293,7 @@ def render(r):
             L.append(f"| {s['compute_type']} | - | error: {s['error'][:80]} | | | |")
         else:
             L.append(f"| {s['compute_type']} | {s['beam_size']} | {s['latency_avg_s']} s | {s['x_realtime']} | {s.get('gpu_mem_peak_mb')} | {', '.join(s.get('gpu_throttle') or []) or '-'} |")
-    L += ["", f"## Many requests at once (float16, beam 5). Degraded = errors or p95 > {r['slo_factor']} x the 1-request p95.", "",
+    L += ["", f"## Many requests at once ({r.get('compute_type')}, beam 5). Degraded = errors or p95 > {r['slo_factor']} x the 1-request p95.", "",
           "| workers | at once | ok | p50 | p95 | max | reels/min | x realtime | GPU mem MB | util % | temp C | min SM MHz | throttle | degraded |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for c in r["concurrency"]:
@@ -300,7 +303,7 @@ def render(r):
         L.append(f"| {c['workers']} | {c['concurrent']} | {c['ok']} | {c['latency_p50_s']} | {c['latency_p95_s']} | {c['latency_max_s']} | "
                  f"{c['reels_per_minute']} | {c['throughput_x_realtime']} | {c.get('gpu_mem_peak_mb')} | {c.get('gpu_util_avg')} | "
                  f"{c.get('gpu_temp_max_c')} | {c.get('sm_clock_min_mhz')} | {', '.join(c.get('gpu_throttle') or []) or '-'} | {'YES' if c['degraded'] else 'no'} |")
-    L += ["", "## One long video, batched pipeline", "", "| batch | audio s | wall s | x realtime | GPU mem MB | throttle |", "|---|---|---|---|---|---|"]
+    L += ["", f"## One long video, batched pipeline ({r.get('compute_type')})", "", "| batch | audio s | wall s | x realtime | GPU mem MB | throttle |", "|---|---|---|---|---|---|"]
     for b in r["batched"]:
         if "error" in b:
             L.append(f"| {b.get('batch_size', '-')} | error: {b['error'][:100]} | | | | |")

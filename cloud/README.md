@@ -1,0 +1,76 @@
+# Clerk hosted service (Cloudflare)
+
+The public version of Clerk. Users add one connector URL to Claude, ChatGPT, Codex or any MCP client,
+sign in with Google, and paste video links. The transcript comes back into the chat.
+
+## How it works
+
+```
+MCP client ──OAuth + /mcp──▶ Worker (this folder) ──▶ R2 cache hit? return it
+                                │
+                                ├─▶ Dispatcher (Durable Object) ──WebSocket──▶ fetch node(s) on home IPs
+                                │        (least-loaded node, failover, merges same-video requests)
+                                │
+                                └─▶ Workers AI Whisper (audio parts, 4 at a time) ──▶ R2 + D1
+```
+
+- **Worker**: OAuth 2.1 server (dynamic client registration, PKCE), Google sign-in, MCP tools
+  `get_transcript`, `search_transcript`, `account_status`, website pages, `/status`, `/admin`.
+- **Fetch nodes** (`../src/fetchnode.ts`): run yt-dlp on a home network, because video sites block
+  data-center IPs. A node connects out to the Worker, so it needs no open port. Captions go back as
+  text. Audio goes up in 5-minute parts.
+- **Storage**: D1 (users, monthly usage, request log), R2 (`t/` transcripts, `tmp/` audio parts),
+  KV (OAuth grants, too-long cache).
+
+## Deploy
+
+Needs a Cloudflare account on **Workers Paid** ($5/month). The free plan allows 10 ms CPU per request,
+which is not enough.
+
+```bash
+cd cloud && npm ci
+npx wrangler login                      # or set CLOUDFLARE_API_TOKEN
+npx wrangler kv namespace create OAUTH_KV          # put the id in wrangler.jsonc
+npx wrangler d1 create clerk                       # put the id in wrangler.jsonc
+npx wrangler r2 bucket create clerk-store
+npx wrangler r2 bucket lifecycle add clerk-store tmp-cleanup tmp/ --expire-days 1
+npx wrangler d1 migrations apply clerk --remote
+```
+
+Set `PUBLIC_URL` and `ADMIN_EMAILS` in `wrangler.jsonc`, then the secrets:
+
+| Secret | Value |
+|---|---|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud console → OAuth client (Web). Redirect URIs: `<PUBLIC_URL>/oauth/google/callback` and `<PUBLIC_URL>/auth/google/callback` |
+| `SESSION_SECRET` | `openssl rand -hex 32` |
+| `NODE_TOKEN` | `openssl rand -hex 32`. Fetch nodes use the same value. |
+| `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_PRODUCT_ID` | Later, for paid plans |
+
+```bash
+npx wrangler secret put GOOGLE_CLIENT_ID     # repeat for each secret
+npx wrangler deploy
+```
+
+## Run a fetch node
+
+On a machine with a home internet connection, Node 22, ffmpeg and yt-dlp:
+
+```bash
+npm ci && npm run build
+CLERK_URL=https://<your worker> NODE_TOKEN=<same token> NODE_ID=trinity NODE_CAPACITY=3 node dist/fetchnode.js
+```
+
+Optional: `YTDLP_PROXY` (route downloads through a proxy), `YTDLP_COOKIES` (a cookies.txt file).
+Run it as a systemd service so it restarts. `/status` shows how many nodes are online.
+
+## Test locally
+
+```bash
+node test/fake-google.mjs &                          # fake Google sign-in on :8899
+npx wrangler d1 migrations apply clerk --local -c wrangler.test.jsonc
+npx wrangler dev -c wrangler.test.jsonc &            # first: cp .dev.vars.test .dev.vars (fake values only)
+(cd .. && CLERK_URL=http://127.0.0.1:8787 NODE_TOKEN=local-node-token-abcdef NODE_ID=test-node node dist/fetchnode.js &)
+npm test                                             # unit tests
+URLS="https://streamable.com/moo=>whisper" MERGE_URL="https://streamable.com/moo?m=1" npm run test:e2e
+node test/blackhole-node.mjs &                       # a node that drops jobs: proves failover
+```

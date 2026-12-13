@@ -1,0 +1,77 @@
+name: gpu-loadtest
+run-name: GPU load test (${{ github.event_name }})
+
+# Measures how many Whisper requests the runner's GPU serves before latency degrades.
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: A long video with real speech (10+ min)
+        default: https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity
+        type: string
+      levels:
+        description: Concurrent requests per step
+        default: "1,2,4,8,16"
+        type: string
+      workers:
+        description: Model workers to try
+        default: "1,2,3"
+        type: string
+  push:
+    branches: [claude/gpu-loadtest]
+    paths: [scripts/gpu_loadtest.py, .github/workflows/gpu-loadtest.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gpu-loadtest
+  cancel-in-progress: false
+
+jobs:
+  loadtest:
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["self-hosted","Linux","X64"]') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tools
+        shell: bash
+        run: |
+          command -v ffmpeg >/dev/null || { echo "::error::ffmpeg is missing"; exit 1; }
+          command -v nvidia-smi >/dev/null || { echo "::error::nvidia-smi is missing"; exit 1; }
+          if ! command -v uv >/dev/null; then
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+          nvidia-smi
+          nproc; free -h
+
+      - name: Get speech audio
+        shell: bash
+        env:
+          SRC: ${{ inputs.source_url || 'https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity' }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv tool install --upgrade yt-dlp >/dev/null
+          mkdir -p "$RUNNER_TEMP/lt"
+          "$(uv tool dir --bin)/yt-dlp" -f "bestaudio/best" -x --audio-format mp3 -o "$RUNNER_TEMP/lt/source.%(ext)s" "$SRC"
+          ls -la "$RUNNER_TEMP/lt"
+
+      - name: Load test
+        shell: bash
+        env:
+          LT_LEVELS: ${{ inputs.levels || '1,2,4,8,16' }}
+          LT_WORKERS: ${{ inputs.workers || '1,2,3' }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run --no-project --with faster-whisper --with "av<16" --with nvidia-cublas-cu12 --with "nvidia-cudnn-cu12==9.*" \
+            python scripts/gpu_loadtest.py "$RUNNER_TEMP/lt/source.mp3" loadtest-out
+          cat loadtest-out/loadtest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gpu-loadtest
+          path: loadtest-out/loadtest.*
+          retention-days: 14

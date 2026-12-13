@@ -1,0 +1,253 @@
+import OAuthProvider, { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
+import { accountSummary, getUser, upsertGoogleUser } from "./db";
+import type { Env, UserProps } from "./env";
+import { exchangeGoogleCode, googleAuthorizeUrl, newVerifier } from "./google";
+import { handleMcp } from "./mcp";
+import { accountPage, consentPage, landing, legal, message, page, esc } from "./pages";
+import { clearSessionCookie, readCookie, sessionCookie, sessionUserId, sign, verify } from "./session";
+import { billingCheckout, billingWebhook, billingReady } from "./billing";
+
+export { Dispatcher } from "./dispatcher";
+
+const base = (env: Env, req: Request) => (env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "");
+
+/** /mcp: reached only with a valid OAuth access token. */
+const apiHandler = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (!env.PUBLIC_URL) env.PUBLIC_URL = new URL(request.url).origin;
+    const props = (ctx as unknown as { props: UserProps }).props;
+    return handleMcp(request, env, ctx, props);
+  },
+};
+
+const MCP_CALLBACK = "/oauth/google/callback";
+const WEB_CALLBACK = "/auth/google/callback";
+const LOGIN_COOKIE = "__Host-clerk_login";
+
+const defaultHandler = {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    if (!env.PUBLIC_URL) env.PUBLIC_URL = new URL(req.url).origin;
+    const url = new URL(req.url);
+    const B = base(env, req);
+    try {
+      switch (`${req.method} ${url.pathname}`) {
+        case "GET /":
+          return landing(B, !!(await sessionUserId(env, req)));
+        case "GET /privacy":
+          return legal("privacy");
+        case "GET /terms":
+          return legal("terms");
+        case "GET /health":
+          return new Response("ok");
+        case "GET /status":
+          return status(env);
+
+        // ---- MCP OAuth: consent, then Google ----
+        case "GET /authorize": {
+          const oauth = env.OAUTH_PROVIDER;
+          const request = await oauth.parseAuthRequest(req);
+          const details = await oauth.describeConsent(request);
+          const consent = await oauth.beginConsent(request);
+          const res = consentPage(details, consent.handle);
+          consent.headers.forEach((v, k) => res.headers.append(k, v));
+          return res;
+        }
+        case "POST /authorize": {
+          const oauth = env.OAUTH_PROVIDER;
+          const form = await req.formData();
+          const handle = String(form.get("handle") ?? "");
+          if (form.get("decision") !== "approve") {
+            const denied = await oauth.denyConsent(req, handle);
+            return new Response(null, { status: 302, headers: denied.headers });
+          }
+          const approved = await oauth.approveConsent(req, handle);
+          const verifier = newVerifier();
+          const { state, headers } = await oauth.beginUpstream(approved.request, { data: { verifier }, headers: approved.headers });
+          headers.set("Location", await googleAuthorizeUrl(env, B + MCP_CALLBACK, state, verifier));
+          return new Response(null, { status: 302, headers });
+        }
+        case `GET ${MCP_CALLBACK}`: {
+          const oauth = env.OAUTH_PROVIDER;
+          const { request: original, data, headers } = await oauth.finishUpstream<{ verifier: string }>(req);
+          if (url.searchParams.get("error") || !url.searchParams.get("code")) {
+            const { authorizationErrorRedirect } = await import("@cloudflare/workers-oauth-provider");
+            headers.set("Location", authorizationErrorRedirect(original, "access_denied"));
+            return new Response(null, { status: 302, headers });
+          }
+          const g = await exchangeGoogleCode(env, url.searchParams.get("code")!, B + MCP_CALLBACK, data.verifier);
+          const user = await upsertGoogleUser(env, g);
+          const { redirectTo } = await oauth.completeAuthorization({
+            request: original,
+            userId: user.id,
+            metadata: { email: user.email },
+            scope: original.scope,
+            props: { userId: user.id, email: user.email } satisfies UserProps,
+          });
+          headers.set("Location", redirectTo);
+          // Also sign the browser in to the website.
+          headers.append("Set-Cookie", await sessionCookie(env, user.id));
+          return new Response(null, { status: 302, headers });
+        }
+
+        // ---- Website sign-in ----
+        case "GET /login": {
+          const verifier = newVerifier();
+          const state = crypto.randomUUID();
+          const exp = Math.floor(Date.now() / 1000) + 600;
+          const cookie = await sign(env, `${state}|${verifier}|${exp}`);
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: await googleAuthorizeUrl(env, B + WEB_CALLBACK, state, verifier),
+              "Set-Cookie": `${LOGIN_COOKIE}=${encodeURIComponent(cookie)}; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax`,
+            },
+          });
+        }
+        case `GET ${WEB_CALLBACK}`: {
+          const raw = readCookie(req, LOGIN_COOKIE);
+          const v = raw ? await verify(env, raw) : null;
+          const [state, verifier, exp] = (v ?? "").split("|");
+          if (!v || state !== url.searchParams.get("state") || Number(exp) * 1000 < Date.now()) {
+            return message("Sign-in expired", "Start again from the sign-in page.");
+          }
+          const code = url.searchParams.get("code");
+          if (!code) return message("Sign-in cancelled", "You did not finish signing in with Google.");
+          const g = await exchangeGoogleCode(env, code, B + WEB_CALLBACK, verifier);
+          const user = await upsertGoogleUser(env, g);
+          const h = new Headers({ Location: "/account" });
+          h.append("Set-Cookie", await sessionCookie(env, user.id));
+          h.append("Set-Cookie", `${LOGIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+          return new Response(null, { status: 302, headers: h });
+        }
+        case "POST /logout":
+          return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": clearSessionCookie } });
+        case "GET /account": {
+          const uid = await sessionUserId(env, req);
+          const user = uid ? await getUser(env, uid) : null;
+          if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
+          const a = await accountSummary(env, user);
+          const flash = url.searchParams.get("upgraded") ? "Thanks! Your plan updates as soon as the payment is confirmed." : undefined;
+          return accountPage(B, user, a.plan, a.used, { billingReady: billingReady(env), flash });
+        }
+
+        // ---- Billing ----
+        case "POST /billing/checkout": {
+          const uid = await sessionUserId(env, req);
+          const user = uid ? await getUser(env, uid) : null;
+          if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
+          return billingCheckout(env, user, B);
+        }
+        case "POST /billing/webhook":
+          return billingWebhook(req, env);
+
+        // ---- Fetch nodes ----
+        case "GET /node/connect": {
+          if (!nodeAuthorized(req, env)) return new Response("Unauthorized", { status: 401 });
+          const nodeId = (url.searchParams.get("id") || "node").replace(/[^\w.-]/g, "").slice(0, 64) || "node";
+          const h = new Headers(req.headers);
+          h.set("X-Node-Id", nodeId);
+          const stub = env.DISPATCHER.get(env.DISPATCHER.idFromName("global"));
+          return stub.fetch(new Request(req.url, { headers: h }));
+        }
+        case "GET /admin": {
+          const uid = await sessionUserId(env, req);
+          const user = uid ? await getUser(env, uid) : null;
+          const admins = env.ADMIN_EMAILS.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+          if (!user || !admins.includes(user.email.toLowerCase())) return message("Not found", "", 404);
+          return admin(env);
+        }
+      }
+      if (req.method === "PUT" && url.pathname.startsWith("/node/upload/")) {
+        if (!nodeAuthorized(req, env)) return new Response("Unauthorized", { status: 401 });
+        const [, , , jobId, idx] = url.pathname.split("/");
+        if (!/^[\w-]{8,64}$/.test(jobId ?? "") || !/^\d{1,4}$/.test(idx ?? "")) return new Response("Bad path", { status: 400 });
+        const len = Number(req.headers.get("Content-Length") || 0);
+        if (len > 40 * 1024 * 1024) return new Response("Too large", { status: 413 });
+        await env.STORE.put(`tmp/${jobId}/${idx}`, req.body, { httpMetadata: { contentType: "text/plain" } });
+        return new Response("ok");
+      }
+      return message("Not found", "This page does not exist.", 404);
+    } catch (err) {
+      if (err instanceof AuthorizationError) {
+        if (err.redirectTo) return Response.redirect(err.redirectTo, 302);
+        return message("Could not connect", err.description || "The sign-in link expired or was already used. Start again from your AI app.");
+      }
+      if (err instanceof CimdFetchError) return message("Could not connect", "This app could not be verified.");
+      console.error("request failed", url.pathname, err);
+      return message("Something went wrong", "Try again in a minute.", 500);
+    }
+  },
+};
+
+function nodeAuthorized(req: Request, env: Env): boolean {
+  const got = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!env.NODE_TOKEN || got.length !== env.NODE_TOKEN.length) return false;
+  let diff = 0;
+  for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ env.NODE_TOKEN.charCodeAt(i);
+  return diff === 0;
+}
+
+async function status(env: Env): Promise<Response> {
+  const s = await env.DISPATCHER.get(env.DISPATCHER.idFromName("global")).status();
+  const since = Math.floor(Date.now() / 1000) - 3600;
+  const r = await env.DB.prepare(`SELECT COUNT(*) AS n, SUM(ok) AS ok, AVG(CASE WHEN ok = 1 AND cache_hit = 0 THEN ms END) AS ms FROM requests WHERE created_at > ?1`)
+    .bind(since)
+    .first<{ n: number; ok: number; ms: number }>();
+  return Response.json({
+    ok: s.nodes.length > 0,
+    nodesOnline: s.nodes.length,
+    lastHour: { requests: r?.n ?? 0, success: r?.n ? Math.round(((r.ok ?? 0) / r.n) * 1000) / 10 : null, avgFreshMs: r?.ms ? Math.round(r.ms) : null },
+  });
+}
+
+async function admin(env: Env): Promise<Response> {
+  const s = await env.DISPATCHER.get(env.DISPATCHER.idFromName("global")).status();
+  const day = Math.floor(Date.now() / 1000) - 86400;
+  const stats = await env.DB.batch([
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM users`),
+    env.DB.prepare(`SELECT COUNT(*) AS n, SUM(ok) AS ok, SUM(cache_hit) AS hits FROM requests WHERE created_at > ?1`).bind(day),
+    env.DB.prepare(`SELECT error_code, COUNT(*) AS n FROM requests WHERE ok = 0 AND created_at > ?1 GROUP BY error_code ORDER BY n DESC`).bind(day),
+    env.DB.prepare(`SELECT url, error_code, ms, created_at FROM requests ORDER BY created_at DESC LIMIT 30`),
+  ]);
+  const [users, reqs, errs, recent] = stats.map((x) => x.results as any[]);
+  return page(
+    "Clerk admin",
+    `<h1>Admin</h1><h2>Nodes</h2><table><tr><th>id</th><th>version</th><th>busy/cap</th><th>connected</th></tr>${s.nodes
+      .map((n) => `<tr><td>${esc(n.id)}</td><td>${esc(n.version)}</td><td>${n.busy}/${n.capacity}</td><td>${n.connectedSec}s</td></tr>`)
+      .join("")}</table>
+<h2>Last 24 h</h2><p>Users: ${users[0].n} · Requests: ${reqs[0].n} · OK: ${reqs[0].ok ?? 0} · Cache hits: ${reqs[0].hits ?? 0}</p>
+<table>${errs.map((e) => `<tr><td>${esc(e.error_code)}</td><td>${e.n}</td></tr>`).join("")}</table>
+<h2>Recent</h2><table>${recent.map((r) => `<tr><td>${esc(r.url)}</td><td>${esc(r.error_code ?? "ok")}</td><td>${r.ms} ms</td></tr>`).join("")}</table>`,
+  );
+}
+
+const providers = new Map<string, OAuthProvider<Env>>();
+
+function provider(origin: string): OAuthProvider<Env> {
+  let p = providers.get(origin);
+  if (!p) {
+    p = new OAuthProvider<Env>({
+      apiRoute: "/mcp",
+      apiHandler: apiHandler as any,
+      defaultHandler: defaultHandler as any,
+      authorizeEndpoint: "/authorize",
+      tokenEndpoint: "/oauth/token",
+      clientRegistrationEndpoint: "/oauth/register",
+      clientIdMetadataDocumentEnabled: true,
+      scopesSupported: ["transcripts", "offline_access"],
+      requiredScopes: ["transcripts"],
+      resourceMetadata: { resource: `${origin}/mcp`, authorization_servers: [origin], resource_name: "Clerk" } as any,
+      accessTokenTTL: 3600,
+      refreshTokenIdleTTL: 90 * 24 * 3600,
+    });
+    providers.set(origin, p);
+  }
+  return p;
+}
+
+export default {
+  fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    const origin = (env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "");
+    return provider(origin).fetch(req, env, ctx);
+  },
+} satisfies ExportedHandler<Env>;

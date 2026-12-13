@@ -10,6 +10,8 @@ export const config = {
   cookiesFile: env.YTDLP_COOKIES || "",
   /** e.g. "chrome", "firefox", "safari". Reads cookies straight from your browser. */
   cookiesFromBrowser: env.YTDLP_COOKIES_FROM_BROWSER || "",
+  /** e.g. http://user:pass@proxy:port — all yt-dlp traffic goes through it. */
+  proxy: env.YTDLP_PROXY || "",
   /** auto | groq | openai | custom | local | none */
   sttProvider: (env.STT_PROVIDER || "auto").toLowerCase(),
   groqKey: env.GROQ_API_KEY || "",

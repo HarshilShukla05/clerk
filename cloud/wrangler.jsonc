@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clerk",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  "limits": { "cpu_ms": 60000 },
+  "vars": {
+    // Public URL of this Worker. Set for production (e.g. https://clerk.example.com).
+    "PUBLIC_URL": "",
+    "ADMIN_EMAILS": "",
+    "DODO_ENV": "test_mode"
+  },
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "REPLACE_OAUTH_KV_ID" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "clerk", "database_id": "REPLACE_D1_ID", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "STORE", "bucket_name": "clerk-store" }],
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "DISPATCHER", "class_name": "Dispatcher" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dispatcher"] }],
+  "ratelimits": [{ "name": "USER_RATE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }]
+  // Secrets (wrangler secret put): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET,
+  // NODE_TOKEN, DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_PRODUCT_ID
+}

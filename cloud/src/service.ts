@@ -1,0 +1,159 @@
+import { canonicalId, ClerkError, isSupportedHost, normalizeUrl, sha256Hex, SUPPORTED_SITES } from "./canonical";
+import { addUsage, accountSummary, getUser, logRequest } from "./db";
+import type { Env } from "./env";
+import { segmentsToText } from "./format";
+import { transcribeParts } from "./stt";
+import type { FetchJob, Transcript } from "./types";
+
+export interface GetOptions {
+  lang?: string;
+  mode?: "auto" | "captions" | "whisper";
+}
+
+function cacheKey(id: string, opts: GetOptions) {
+  return sha256Hex(`${id}|${opts.lang ?? ""}|${opts.mode ?? "auto"}`);
+}
+
+export async function readCached(env: Env, key: string): Promise<Transcript | null> {
+  const obj = await env.STORE.get(`t/${key}.json`);
+  return obj ? ((await obj.json()) as Transcript) : null;
+}
+
+/**
+ * The one entry point for a transcript: checks the link, the user's plan and
+ * the shared cache, then runs a fetch job and speech-to-text when needed.
+ */
+export async function getTranscript(
+  env: Env,
+  ctx: ExecutionContext,
+  userId: string,
+  rawUrl: string,
+  opts: GetOptions = {},
+): Promise<{ transcript: Transcript; cacheHit: boolean }> {
+  const t0 = Date.now();
+  let key: string | undefined;
+  let nodeId: string | undefined;
+  try {
+    const url = normalizeUrl(rawUrl);
+    if (!isSupportedHost(url.hostname)) {
+      throw new ClerkError("UNSUPPORTED", `This site is not supported yet. Supported: ${SUPPORTED_SITES.join(", ")}.`);
+    }
+    if (env.USER_RATE) {
+      const { success } = await env.USER_RATE.limit({ key: userId });
+      if (!success) throw new ClerkError("RATE_LIMITED", "Too many requests. Wait a minute and try again.");
+    }
+    const user = await getUser(env, userId);
+    if (!user) throw new ClerkError("NOT_SIGNED_IN", "Your account was not found. Reconnect the connector.");
+    const acct = await accountSummary(env, user);
+    if (acct.left <= 0) {
+      throw new ClerkError(
+        "QUOTA",
+        `You used all ${acct.plan.monthlyTranscripts} transcripts of the ${acct.plan.name} plan this month.` +
+          (acct.plan.id === "free" ? ` Upgrade at ${publicUrl(env)}/account` : " The limit resets on the 1st (UTC)."),
+      );
+    }
+
+    const cid = canonicalId(url);
+    key = await cacheKey(cid, opts);
+    const cached = await readCached(env, key);
+    if (cached) {
+      ctx.waitUntil(
+        Promise.all([
+          addUsage(env, userId, 0),
+          env.DB.prepare(`UPDATE transcripts SET hits = hits + 1 WHERE key = ?1`).bind(key).run(),
+          logRequest(env, { userId, url: url.toString(), key, cacheHit: true, ok: true, ms: Date.now() - t0 }),
+        ]),
+      );
+      return { transcript: cached, cacheHit: true };
+    }
+
+    // A link we already know is too long for this plan is refused without a fetch.
+    const durKey = `clerk:dur:${await sha256Hex(cid)}`;
+    const knownDur = Number(await env.OAUTH_KV.get(durKey));
+    if (knownDur > acct.plan.maxDurationSec) throw tooLongError(knownDur, acct.plan.maxDurationSec, acct.plan.id);
+
+    const job: FetchJob = {
+      id: crypto.randomUUID(),
+      url: url.toString(),
+      lang: opts.lang,
+      mode: opts.mode ?? "auto",
+      maxDurationSec: acct.plan.maxDurationSec,
+      mergeKey: `${key}|${acct.plan.maxDurationSec}`,
+    };
+    const stub = env.DISPATCHER.get(env.DISPATCHER.idFromName("global"));
+    const out = await stub.dispatch(job);
+    nodeId = out.nodeId;
+    if (!out.ok) {
+      if (out.code === "TOO_LONG" && out.duration) {
+        ctx.waitUntil(env.OAUTH_KV.put(durKey, String(Math.round(out.duration)), { expirationTtl: 6 * 3600 }));
+        throw tooLongError(out.duration, acct.plan.maxDurationSec, acct.plan.id);
+      }
+      const code = (out.code as ClerkError["code"]) || "FETCH_FAILED";
+      throw new ClerkError(code, out.message);
+    }
+
+    const r = out.result;
+    let transcript: Transcript;
+    if (r.captions && r.captions.segments.length) {
+      transcript = {
+        ...r.meta,
+        source: r.captions.auto ? "auto-captions" : "captions",
+        transcriptLang: r.captions.lang.replace(/-orig$/, ""),
+        segments: r.captions.segments,
+        text: segmentsToText(r.captions.segments),
+        fetchedAt: new Date().toISOString(),
+      };
+    } else if (r.audio && r.audio.parts.length) {
+      const stt = await transcribeParts(env, job.id, r.audio.parts, opts.lang);
+      // A shared result is read by several requests: the tmp/ lifecycle rule removes it later.
+      if (!out.shared) ctx.waitUntil(env.STORE.delete(r.audio.parts.map((p) => `tmp/${job.id}/${p.idx}`)));
+      transcript = {
+        ...r.meta,
+        duration: r.meta.duration ?? r.audio.parts.reduce((a, p) => a + p.duration, 0),
+        source: "whisper",
+        transcriptLang: stt.language,
+        segments: stt.segments,
+        text: segmentsToText(stt.segments),
+        fetchedAt: new Date().toISOString(),
+      };
+    } else {
+      throw new ClerkError("NO_SPEECH", "The video has no captions and no audio track.");
+    }
+
+    const k = key;
+    ctx.waitUntil(
+      Promise.all([
+        env.STORE.put(`t/${k}.json`, JSON.stringify(transcript), { httpMetadata: { contentType: "application/json" } }),
+        env.DB.prepare(
+          `INSERT OR REPLACE INTO transcripts (key, url, platform, title, duration, source, lang, chars, created_at, hits)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)`,
+        )
+          .bind(k, transcript.url, transcript.platform, transcript.title?.slice(0, 300) ?? null, transcript.duration ?? null,
+            transcript.source, transcript.transcriptLang ?? null, transcript.text.length, Math.floor(Date.now() / 1000))
+          .run(),
+        addUsage(env, userId, transcript.source === "whisper" ? (transcript.duration ?? 0) : 0),
+        logRequest(env, { userId, url: url.toString(), key: k, cacheHit: false, ok: true, ms: Date.now() - t0, nodeId }),
+      ]),
+    );
+    return { transcript, cacheHit: false };
+  } catch (err) {
+    const e = err instanceof ClerkError ? err : new ClerkError("INTERNAL", (err as Error)?.message ?? String(err));
+    if (!(err instanceof ClerkError)) console.error("getTranscript internal error", err);
+    ctx.waitUntil(
+      logRequest(env, { userId, url: rawUrl, key, cacheHit: false, ok: false, errorCode: e.code, ms: Date.now() - t0, nodeId }).catch(() => {}),
+    );
+    throw e;
+  }
+}
+
+function tooLongError(seconds: number, max: number, plan: string): ClerkError {
+  return new ClerkError(
+    "TOO_LONG",
+    `The video is ${Math.round(seconds / 60)} min. Your plan allows up to ${Math.round(max / 60)} min.` +
+      (plan === "free" ? " Pro allows up to 3 hours." : ""),
+  );
+}
+
+export function publicUrl(env: Env): string {
+  return (env.PUBLIC_URL || "").replace(/\/$/, "");
+}

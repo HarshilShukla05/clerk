@@ -1,0 +1,42 @@
+export interface Segment {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface VideoMeta {
+  url: string;
+  id: string;
+  platform: string;
+  title: string;
+  uploader?: string;
+  uploadDate?: string;
+  duration?: number;
+  description?: string;
+  language?: string;
+}
+
+export interface Transcript extends VideoMeta {
+  source: "captions" | "auto-captions" | "whisper";
+  transcriptLang?: string;
+  text: string;
+  segments: Segment[];
+  fetchedAt: string;
+}
+
+/** What a fetch node returns for a job. */
+export interface NodeResult {
+  meta: VideoMeta;
+  captions?: { lang: string; auto: boolean; segments: Segment[] };
+  audio?: { parts: { idx: number; offset: number; duration: number }[] };
+}
+
+export interface FetchJob {
+  id: string;
+  url: string;
+  lang?: string;
+  mode: "auto" | "captions" | "whisper";
+  maxDurationSec: number;
+  /** Jobs with the same mergeKey that run at the same time share one fetch. */
+  mergeKey?: string;
+}

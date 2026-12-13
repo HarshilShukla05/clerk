@@ -11,6 +11,7 @@ function baseArgs(): string[] {
   const a = ["--no-warnings", "--no-playlist", "--no-progress"];
   if (config.cookiesFile) a.push("--cookies", config.cookiesFile);
   if (config.cookiesFromBrowser) a.push("--cookies-from-browser", config.cookiesFromBrowser);
+  if (config.proxy) a.push("--proxy", config.proxy);
   return a;
 }
 
@@ -123,6 +124,7 @@ export async function downloadSubtitle(info: RawInfo, choice: SubChoice, dir: st
 export async function downloadAudio(
   info: RawInfo,
   dir: string,
+  partSeconds = 1200,
 ): Promise<{ parts: { path: string; offset: number }[] }> {
   const infoPath = await saveInfo(info, dir);
   await run(config.ytdlp, [
@@ -143,9 +145,10 @@ export async function downloadAudio(
   await run(config.ffmpeg, ["-y", "-loglevel", "error", "-i", srcPath, ...enc, mp3]);
 
   const LIMIT = 24 * 1024 * 1024;
-  if ((await stat(mp3)).size <= LIMIT) return { parts: [{ path: mp3, offset: 0 }] };
+  const dur = typeof info.duration === "number" ? info.duration : 0;
+  if ((await stat(mp3)).size <= LIMIT && (!dur || dur <= partSeconds * 1.25)) return { parts: [{ path: mp3, offset: 0 }] };
 
-  const PART = 1200; // seconds
+  const PART = partSeconds;
   await run(config.ffmpeg, [
     "-y", "-loglevel", "error", "-i", mp3,
     "-f", "segment", "-segment_time", String(PART), "-c", "copy",

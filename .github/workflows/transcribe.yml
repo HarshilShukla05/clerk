@@ -31,8 +31,8 @@ permissions:
 
 jobs:
   transcribe:
-    # Repo variable RUNNER_LABELS, e.g. ["self-hosted","linux","gpu"]. Default: any self-hosted runner.
-    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["self-hosted"]') }}
+    # Repo variable RUNNER_LABELS overrides this. Default: a self-hosted Linux x64 runner (not a Mac).
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["self-hosted","Linux","X64"]') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

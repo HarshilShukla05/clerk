@@ -144,7 +144,7 @@ On the runner, Whisper `large-v3-turbo` runs on the GPU. Downloads also come fro
 
    | Variable | Default | |
    |---|---|---|
-   | `RUNNER_LABELS` | `["self-hosted"]` | JSON list, e.g. `["self-hosted","linux","gpu"]` |
+   | `RUNNER_LABELS` | `["self-hosted","Linux","X64"]` | JSON list, e.g. `["self-hosted","Linux","X64","gpu"]` |
    | `WHISPER_MODEL` | `large-v3-turbo` | `large-v3` is more accurate and slower |
    | `WHISPER_DEVICE` | `auto` | `cuda` to fail fast when the GPU is not used |
    | `WHISPER_CUDA_LIBS` | `1` | `0` if the machine has CUDA 12 + cuDNN 9 installed system-wide |

@@ -1,0 +1,64 @@
+"""Local speech-to-text with faster-whisper. Prints JSON to stdout.
+
+Run through uv so the dependencies install on first use:
+    uv run --no-project --with faster-whisper --with "av<16" python scripts/local_whisper.py AUDIO MODEL [LANG]
+
+Env:
+    WHISPER_DEVICE        auto (default) | cuda | cpu
+    WHISPER_COMPUTE_TYPE  auto (default) | float16 | int8_float16 | int8 ...
+For GPU without system CUDA libs, also add:  --with nvidia-cublas-cu12 --with "nvidia-cudnn-cu12==9.*"
+"""
+import glob
+import json
+import os
+import sys
+
+
+def preload_cuda_libs() -> None:
+    """Make pip-installed NVIDIA libs (cuBLAS, cuDNN) visible to CTranslate2, if they exist."""
+    try:
+        import nvidia  # namespace package from the nvidia-*-cu12 wheels
+    except ImportError:
+        return
+    roots = [os.path.join(p, sub) for p in nvidia.__path__ for sub in ("cublas", "cudnn")]
+    if os.name == "nt":
+        for r in roots:
+            d = os.path.join(r, "bin")
+            if os.path.isdir(d):
+                os.add_dll_directory(d)
+                os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+        return
+    import ctypes
+
+    for r in roots:
+        for lib in sorted(glob.glob(os.path.join(r, "lib", "lib*.so*"))):
+            try:
+                ctypes.CDLL(lib, mode=ctypes.RTLD_GLOBAL)
+            except OSError:
+                pass
+
+
+def main() -> None:
+    preload_cuda_libs()
+    from faster_whisper import WhisperModel
+
+    audio = sys.argv[1]
+    model_name = sys.argv[2] if len(sys.argv) > 2 else "small"
+    lang = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
+    device = os.environ.get("WHISPER_DEVICE", "auto")
+    compute_type = os.environ.get("WHISPER_COMPUTE_TYPE", "auto")
+    model = WhisperModel(model_name, device=device, compute_type=compute_type)
+    print(f"faster-whisper: model={model_name} device={model.model.device}", file=sys.stderr)
+    segments, info = model.transcribe(audio, language=lang, vad_filter=True)
+    out = {
+        "language": info.language,
+        "segments": [
+            {"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()}
+            for s in segments
+        ],
+    }
+    json.dump(out, sys.stdout, ensure_ascii=False)
+
+
+if __name__ == "__main__":
+    main()

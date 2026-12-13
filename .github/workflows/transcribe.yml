@@ -1,0 +1,99 @@
+name: transcribe
+run-name: transcribe ${{ inputs.request_id }}
+
+# Started by the clerk MCP server (TRANSCRIBE_BACKEND=github), or by hand from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Video or reel link
+        required: true
+        type: string
+      lang:
+        description: Language code. Empty = the video's own language.
+        required: false
+        default: ""
+        type: string
+      mode:
+        description: auto = captions, else Whisper. whisper = always Whisper.
+        required: false
+        default: auto
+        type: choice
+        options: [auto, captions, whisper]
+      request_id:
+        description: Set by the MCP server. Any text for a manual run.
+        required: false
+        default: manual
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  transcribe:
+    # Repo variable RUNNER_LABELS, e.g. ["self-hosted","linux","gpu"]. Default: any self-hosted runner.
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["self-hosted"]') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check tools
+        shell: bash
+        run: |
+          command -v ffmpeg >/dev/null || { echo "::error::ffmpeg is not installed on the runner machine."; exit 1; }
+          if ! command -v uv >/dev/null; then
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+          command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv || echo "::warning::nvidia-smi not found. Whisper will run on CPU."
+
+      - name: Install or update yt-dlp
+        shell: bash
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv tool install --upgrade yt-dlp
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+
+      - name: Build
+        shell: bash
+        run: npm ci && npm run build
+
+      - name: Write cookies file
+        shell: bash
+        env:
+          COOKIES: ${{ secrets.YTDLP_COOKIES_TXT }}
+        run: |
+          if [ -n "$COOKIES" ]; then
+            printf '%s\n' "$COOKIES" > "$RUNNER_TEMP/cookies.txt"
+            echo "YTDLP_COOKIES=$RUNNER_TEMP/cookies.txt" >> "$GITHUB_ENV"
+          fi
+
+      - name: Transcribe
+        shell: bash
+        env:
+          # Inputs go in through env, never into the script text.
+          URL: ${{ inputs.url }}
+          LANG_IN: ${{ inputs.lang }}
+          MODE: ${{ inputs.mode }}
+          STT_PROVIDER: local
+          LOCAL_WHISPER_MODEL: ${{ vars.WHISPER_MODEL || 'large-v3-turbo' }}
+          WHISPER_DEVICE: ${{ vars.WHISPER_DEVICE || 'auto' }}
+          WHISPER_CUDA_LIBS: ${{ vars.WHISPER_CUDA_LIBS || '1' }}
+          YTDLP_COOKIES_FROM_BROWSER: ${{ vars.YTDLP_COOKIES_FROM_BROWSER }}
+        run: |
+          args=("$URL" --out=transcript.json "--mode=$MODE")
+          if [ -n "$LANG_IN" ]; then args+=("--lang=$LANG_IN"); fi
+          node dist/cli.js "${args[@]}" > transcript.md
+          head -c 2000 transcript.md
+          cat transcript.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transcript-${{ inputs.request_id }}
+          path: transcript.json
+          retention-days: 1

@@ -20,6 +20,11 @@ on:
         default: auto
         type: choice
         options: [auto, captions, whisper]
+      refresh:
+        description: Ignore the runner's transcript cache
+        required: false
+        default: false
+        type: boolean
       request_id:
         description: Set by the MCP server. Any text for a manual run.
         required: false
@@ -40,7 +45,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          # No npm cache: on a self-hosted runner, saving it took 7+ minutes and the disk keeps state anyway.
 
       - name: Check tools
         shell: bash
@@ -80,6 +85,7 @@ jobs:
           URL: ${{ inputs.url }}
           LANG_IN: ${{ inputs.lang }}
           MODE: ${{ inputs.mode }}
+          REFRESH: ${{ inputs.refresh }}
           STT_PROVIDER: local
           LOCAL_WHISPER_MODEL: ${{ vars.WHISPER_MODEL || 'large-v3-turbo' }}
           WHISPER_DEVICE: ${{ vars.WHISPER_DEVICE || 'auto' }}
@@ -88,6 +94,7 @@ jobs:
         run: |
           args=("$URL" --out=transcript.json "--mode=$MODE")
           if [ -n "$LANG_IN" ]; then args+=("--lang=$LANG_IN"); fi
+          if [ "$REFRESH" = "true" ]; then args+=(--refresh); fi
           node dist/cli.js "${args[@]}" > transcript.md
           head -c 2000 transcript.md
           cat transcript.md >> "$GITHUB_STEP_SUMMARY"

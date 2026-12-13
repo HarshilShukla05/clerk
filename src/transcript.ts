@@ -58,7 +58,7 @@ export async function getTranscript(url: string, opts: TranscriptOptions = {}): 
   const log = opts.onProgress ?? (() => {});
 
   if (config.backend === "github") {
-    const t = await transcriptViaGithub(clean, { lang: opts.lang, mode: opts.mode }, log);
+    const t = await transcriptViaGithub(clean, { lang: opts.lang, mode: opts.mode, refresh: opts.refresh }, log);
     await mkdir(config.cacheDir, { recursive: true });
     await writeFile(cp, JSON.stringify(t));
     return t;

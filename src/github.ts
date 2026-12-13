@@ -50,7 +50,7 @@ async function failureLog(runId: number): Promise<string> {
  */
 export async function transcriptViaGithub(
   url: string,
-  opts: { lang?: string; mode?: string },
+  opts: { lang?: string; mode?: string; refresh?: boolean },
   log: (m: string) => void,
 ): Promise<Transcript> {
   if (!config.githubRepo || !config.githubToken) {
@@ -66,12 +66,19 @@ export async function transcriptViaGithub(
     method: "POST",
     body: JSON.stringify({
       ref: config.githubRef,
-      inputs: { url, lang: opts.lang ?? "", mode: opts.mode ?? "auto", request_id: id },
+      inputs: { url, lang: opts.lang ?? "", mode: opts.mode ?? "auto", refresh: opts.refresh ? "true" : "false", request_id: id },
     }),
   });
 
+  const artifactName = `transcript-${id}`;
+  const findArtifact = async (runId: number): Promise<Json> => {
+    const arts: Json = await (await gh(`/repos/${repo}/actions/runs/${runId}/artifacts`)).json();
+    return arts.artifacts?.find((a: Json) => a.name === artifactName) ?? null;
+  };
+
   const deadline = Date.now() + config.githubTimeoutMs;
   let run: Json = null;
+  let art: Json = null;
   let lastStatus = "";
   while (Date.now() < deadline) {
     await sleep(run ? 4000 : 2500);
@@ -89,20 +96,21 @@ export async function transcriptViaGithub(
       log(`Runner job ${run.status}: ${run.html_url}`);
     }
     if (run.status === "completed") break;
+    // The artifact exists before the run ends (post-job cleanup can be slow). Take it as soon as it is there.
+    if (run.status === "in_progress" && (art = await findArtifact(run.id))) break;
   }
-  if (!run || run.status !== "completed") {
+  if (!art && (!run || run.status !== "completed")) {
     throw new Error(
       `The runner job did not finish in ${Math.round(config.githubTimeoutMs / 60000)} min.` +
         (run ? ` See ${run.html_url}` : " No run appeared. Is the workflow on the default branch, and is the runner online?"),
     );
   }
-  if (run.conclusion !== "success") {
+  if (!art && run.conclusion !== "success") {
     const tail = await failureLog(run.id);
     throw new Error(`The runner job ended with "${run.conclusion}". ${run.html_url}${tail ? `\n\nLast log lines:\n${tail}` : ""}`);
   }
 
-  const arts: Json = await (await gh(`/repos/${repo}/actions/runs/${run.id}/artifacts`)).json();
-  const art = arts.artifacts?.find((a: Json) => a.name === `transcript-${id}`);
+  art ??= await findArtifact(run.id);
   if (!art) throw new Error(`The run finished, but it has no transcript artifact. ${run.html_url}`);
   const zip = Buffer.from(await (await gh(art.archive_download_url)).arrayBuffer());
   const file = unzip(zip).get("transcript.json");

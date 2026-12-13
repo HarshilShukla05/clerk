@@ -55,11 +55,13 @@ const local: Provider = {
   async transcribe(file, lang) {
     const withs = ["--with", "faster-whisper", "--with", "av<16"];
     if (config.whisperCudaLibs) withs.push("--with", "nvidia-cublas-cu12", "--with", "nvidia-cudnn-cu12==9.*");
-    const { stdout } = await run(
+    const { stdout, stderr } = await run(
       config.uv,
       ["run", "--no-project", "--quiet", ...withs, "python", localScript, file, config.localModel, lang?.split(/[-_]/)[0] ?? ""],
       60 * 60_000,
     );
+    const info = stderr.split("\n").find((l) => l.startsWith("faster-whisper:"));
+    if (info) console.error(`… ${info}`);
     return JSON.parse(stdout);
   },
 };

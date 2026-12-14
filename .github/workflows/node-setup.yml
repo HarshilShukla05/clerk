@@ -1,0 +1,91 @@
+name: node-setup
+run-name: fetch node setup (${{ github.sha }})
+
+# Installs the Clerk fetch node on the self-hosted runner machine, with no secret stored in GitHub.
+#   step "keygen":  the machine makes a one-time RSA key and prints the public key.
+#   step "install": the request carries NODE_TOKEN encrypted to that public key (RSA-OAEP, SHA-256).
+#                   The machine decrypts it, installs the node, then deletes the private key.
+on:
+  push:
+    branches: [claude/gpu-loadtest]
+    paths: [.github/node-setup/request.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '["self-hosted","Linux","X64"]') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read request
+        id: req
+        shell: bash
+        run: |
+          node -e '
+            const r = require("./.github/node-setup/request.json");
+            const fs = require("fs");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `step=${r.step}\nclerk_url=${r.clerk_url || ""}\nnode_id=${r.node_id || "trinity"}\n`);
+            if (r.token_enc) fs.writeFileSync(process.env.RUNNER_TEMP + "/token.enc.b64", r.token_enc);
+          '
+
+      - name: Make enrollment key
+        if: steps.req.outputs.step == 'keygen'
+        shell: bash
+        run: |
+          D="$HOME/.config/clerk"; mkdir -p "$D"; chmod 700 "$D"
+          if [ ! -f "$D/enroll.key" ]; then
+            (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$D/enroll.key")
+          fi
+          echo "PUBLIC KEY BEGIN"
+          openssl pkey -in "$D/enroll.key" -pubout
+          echo "PUBLIC KEY END"
+
+      - name: Install fetch node
+        if: steps.req.outputs.step == 'install'
+        shell: bash
+        env:
+          CLERK_URL: ${{ steps.req.outputs.clerk_url }}
+          NODE_ID: ${{ steps.req.outputs.node_id }}
+        run: |
+          set -euo pipefail
+          D="$HOME/.config/clerk"
+          TOKEN="$(base64 -d "$RUNNER_TEMP/token.enc.b64" | openssl pkeyutl -decrypt -inkey "$D/enroll.key" \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256)"
+          echo "::add-mask::$TOKEN"
+          rm -f "$RUNNER_TEMP/token.enc.b64"
+          # Install from a stable copy, not the runner workspace (later jobs clean it).
+          DEST="$HOME/.local/share/clerk-node"
+          rm -rf "$DEST.new"; mkdir -p "$DEST.new"
+          git archive HEAD | tar -x -C "$DEST.new"
+          rm -rf "$DEST.old"; [ -d "$DEST" ] && mv "$DEST" "$DEST.old"; mv "$DEST.new" "$DEST"
+          export PATH="$HOME/.local/bin:$PATH"
+          cd "$DEST"
+          CLERK_URL="$CLERK_URL" NODE_TOKEN="$TOKEN" NODE_ID="$NODE_ID" NODE_CAPACITY=3 LOCAL_STT=1 ./scripts/install-fetch-node.sh
+          rm -rf "$DEST.old" "$D/enroll.key"
+
+      - name: Check the node
+        if: steps.req.outputs.step == 'install'
+        shell: bash
+        env:
+          CLERK_URL: ${{ steps.req.outputs.clerk_url }}
+        run: |
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for i in $(seq 1 36); do
+            logs="$( (journalctl --user -u clerk-node --no-pager -n 50 2>/dev/null; tail -n 50 "$HOME/.local/state/clerk/node.log" 2>/dev/null) || true)"
+            if echo "$logs" | grep -q "whisper worker ready"; then break; fi
+            sleep 5
+          done
+          echo "$logs" | grep -vi token | tail -n 20
+          curl -s "$CLERK_URL/status"; echo
+          echo "$logs" | grep -q "whisper worker ready" || { echo "::error::Whisper worker did not start in 3 minutes"; exit 1; }

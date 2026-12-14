@@ -6,19 +6,18 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },
   "vars": {
-    // Public URL of this Worker. Set for production (e.g. https://clerk.example.com).
-    "PUBLIC_URL": "",
-    "ADMIN_EMAILS": "",
+    // Public URL of this Worker. Change it when a custom domain is added.
+    "PUBLIC_URL": "https://clerk.harshilshukla0502.workers.dev",
     "DODO_ENV": "test_mode"
   },
-  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "REPLACE_OAUTH_KV_ID" }],
-  "d1_databases": [{ "binding": "DB", "database_name": "clerk", "database_id": "REPLACE_D1_ID", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "f2b8b3c2bcc1468c92ff2b03cd43d770" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "clerk", "database_id": "9058499f-1865-4748-ac88-3e03503b5183", "migrations_dir": "migrations" }],
   // R2 is optional. Add it (and keep "ai") to let the service transcribe audio when no node GPU is free:
   // "r2_buckets": [{ "binding": "STORE", "bucket_name": "clerk-store" }],
   "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "DISPATCHER", "class_name": "Dispatcher" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dispatcher"] }],
   "ratelimits": [{ "name": "USER_RATE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }]
-  // Secrets (wrangler secret put): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET,
+  // Secrets (wrangler secret put): ADMIN_EMAILS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET,
   // NODE_TOKEN, DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_PRODUCT_ID
 }

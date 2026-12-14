@@ -5,9 +5,12 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },
+  // Served only on the custom domain.
+  "routes": [{ "pattern": "clerk.discomp.cloud", "custom_domain": true }],
+  "workers_dev": false,
   "vars": {
     // Public URL of this Worker. Change it when a custom domain is added.
-    "PUBLIC_URL": "https://clerk.harshilshukla0502.workers.dev",
+    "PUBLIC_URL": "https://clerk.discomp.cloud",
     "DODO_ENV": "test_mode"
   },
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "f2b8b3c2bcc1468c92ff2b03cd43d770" }],

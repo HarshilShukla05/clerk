@@ -1,5 +1,5 @@
-GOOGLE_CLIENT_ID=test-client
-GOOGLE_CLIENT_SECRET=test-secret
+OAUTH_CLIENT_ID=test-client
+OAUTH_CLIENT_SECRET=test-secret
 SESSION_SECRET=local-session-secret-0123456789abcdef0123456789
 NODE_TOKEN=local-node-token-abcdef
 GOOGLE_AUTH_URL=http://127.0.0.1:8899/auth

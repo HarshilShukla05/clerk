@@ -15,8 +15,11 @@ export interface Env {
 
   PUBLIC_URL: string;
   ADMIN_EMAILS: string;
-  GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;
+  /** Google OAuth client. OAUTH_* is the current name; GOOGLE_* still works. */
+  OAUTH_CLIENT_ID?: string;
+  OAUTH_CLIENT_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   SESSION_SECRET: string;
   NODE_TOKEN: string;
   DODO_ENV?: string;

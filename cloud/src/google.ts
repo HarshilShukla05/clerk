@@ -18,6 +18,14 @@ function b64url(bytes: ArrayBuffer | Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+function googleClientId(env: Env): string {
+  return env.OAUTH_CLIENT_ID || env.GOOGLE_CLIENT_ID || "";
+}
+
+function googleClientSecret(env: Env): string {
+  return env.OAUTH_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET || "";
+}
+
 export function newVerifier(): string {
   return b64url(crypto.getRandomValues(new Uint8Array(32)));
 }
@@ -28,7 +36,7 @@ export async function challenge(verifier: string): Promise<string> {
 
 export async function googleAuthorizeUrl(env: Env, redirectUri: string, state: string, verifier: string): Promise<string> {
   const u = new URL(env.GOOGLE_AUTH_URL || AUTH_URL);
-  u.searchParams.set("client_id", env.GOOGLE_CLIENT_ID);
+  u.searchParams.set("client_id", googleClientId(env));
   u.searchParams.set("redirect_uri", redirectUri);
   u.searchParams.set("response_type", "code");
   u.searchParams.set("scope", "openid email profile");
@@ -50,8 +58,8 @@ export async function exchangeGoogleCode(env: Env, code: string, redirectUri: st
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code,
-      client_id: env.GOOGLE_CLIENT_ID,
-      client_secret: env.GOOGLE_CLIENT_SECRET,
+      client_id: googleClientId(env),
+      client_secret: googleClientSecret(env),
       redirect_uri: redirectUri,
       grant_type: "authorization_code",
       code_verifier: verifier,
@@ -61,7 +69,7 @@ export async function exchangeGoogleCode(env: Env, code: string, redirectUri: st
   const tok = (await res.json()) as { id_token?: string };
   if (!tok.id_token) throw new Error("Google returned no id_token");
   const payload = JSON.parse(new TextDecoder().decode(b64decode(tok.id_token.split(".")[1]))) as GoogleProfile & { aud: string; iss: string; exp: number };
-  if (payload.aud !== env.GOOGLE_CLIENT_ID) throw new Error("id_token audience mismatch");
+  if (payload.aud !== googleClientId(env)) throw new Error("id_token audience mismatch");
   if (!env.GOOGLE_TOKEN_URL && payload.iss !== "https://accounts.google.com" && payload.iss !== "accounts.google.com") throw new Error("id_token issuer mismatch");
   if (payload.exp * 1000 < Date.now() - 60_000) throw new Error("id_token expired");
   if (payload.email_verified === false) throw new Error("Google email is not verified");

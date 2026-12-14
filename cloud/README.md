@@ -50,7 +50,7 @@ Set `PUBLIC_URL` and `ADMIN_EMAILS` in `wrangler.jsonc`, then the secrets:
 
 | Secret | Value |
 |---|---|
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud console → OAuth client (Web). Redirect URIs: `<PUBLIC_URL>/oauth/google/callback` and `<PUBLIC_URL>/auth/google/callback` |
+| `OAUTH_CLIENT_SECRET` (and the `OAUTH_CLIENT_ID` var in `wrangler.jsonc`) | Google Cloud console → OAuth client (Web). Redirect URIs: `<PUBLIC_URL>/oauth/google/callback` and `<PUBLIC_URL>/auth/google/callback` |
 | `SESSION_SECRET` | `openssl rand -hex 32` |
 | `NODE_TOKEN` | `openssl rand -hex 32`. Fetch nodes use the same value. |
 | `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_PRODUCT_ID` | Later, for paid plans |

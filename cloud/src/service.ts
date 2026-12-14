@@ -15,8 +15,13 @@ function cacheKey(id: string, opts: GetOptions) {
 }
 
 export async function readCached(env: Env, key: string): Promise<Transcript | null> {
-  const obj = await env.STORE.get(`t/${key}.json`);
-  return obj ? ((await obj.json()) as Transcript) : null;
+  const row = await env.DB.prepare(`SELECT body FROM transcript_bodies WHERE key = ?1`).bind(key).first<{ body: string }>();
+  return row ? (JSON.parse(row.body) as Transcript) : null;
+}
+
+/** The service transcribes audio itself only with R2 (for audio parts) and Workers AI. */
+export function cloudSttAvailable(env: Env): boolean {
+  return !!env.STORE && !!env.AI && env.CLOUD_STT !== "0";
 }
 
 /**
@@ -68,8 +73,11 @@ export async function getTranscript(
     }
 
     // A link we already know is too long for this plan is refused without a fetch.
-    const durKey = `clerk:dur:${await sha256Hex(cid)}`;
-    const knownDur = Number(await env.OAUTH_KV.get(durKey));
+    const durKey = await sha256Hex(cid);
+    const now = Math.floor(Date.now() / 1000);
+    const knownDur = Number(
+      (await env.DB.prepare(`SELECT seconds FROM durations WHERE id = ?1 AND expires_at > ?2`).bind(durKey, now).first<{ seconds: number }>())?.seconds,
+    );
     if (knownDur > acct.plan.maxDurationSec) throw tooLongError(knownDur, acct.plan.maxDurationSec, acct.plan.id);
 
     const job: FetchJob = {
@@ -79,13 +87,18 @@ export async function getTranscript(
       mode: opts.mode ?? "auto",
       maxDurationSec: acct.plan.maxDurationSec,
       mergeKey: `${key}|${acct.plan.maxDurationSec}`,
+      cloudStt: cloudSttAvailable(env),
     };
     const stub = env.DISPATCHER.get(env.DISPATCHER.idFromName("global"));
     const out = await stub.dispatch(job);
     nodeId = out.nodeId;
     if (!out.ok) {
       if (out.code === "TOO_LONG" && out.duration) {
-        ctx.waitUntil(env.OAUTH_KV.put(durKey, String(Math.round(out.duration)), { expirationTtl: 6 * 3600 }));
+        ctx.waitUntil(
+          env.DB.prepare(`INSERT OR REPLACE INTO durations (id, seconds, expires_at) VALUES (?1, ?2, ?3)`)
+            .bind(durKey, Math.round(out.duration), now + 6 * 3600)
+            .run(),
+        );
         throw tooLongError(out.duration, acct.plan.maxDurationSec, acct.plan.id);
       }
       const code = (out.code as ClerkError["code"]) || "FETCH_FAILED";
@@ -115,11 +128,11 @@ export async function getTranscript(
         text: segmentsToText(segments),
         fetchedAt: new Date().toISOString(),
       };
-    } else if (r.audio && r.audio.parts.length) {
+    } else if (r.audio && r.audio.parts.length && cloudSttAvailable(env)) {
       const ranAs = out.jobId ?? job.id;
       const stt = await transcribeParts(env, ranAs, r.audio.parts, opts.lang);
       // A shared result is read by several requests: the tmp/ lifecycle rule removes it later.
-      if (!out.shared) ctx.waitUntil(env.STORE.delete(r.audio.parts.map((p) => `tmp/${ranAs}/${p.idx}`)));
+      if (!out.shared) ctx.waitUntil(env.STORE!.delete(r.audio.parts.map((p) => `tmp/${ranAs}/${p.idx}`)));
       transcript = {
         ...r.meta,
         duration: r.meta.duration ?? r.audio.parts.reduce((a, p) => a + p.duration, 0),
@@ -136,14 +149,14 @@ export async function getTranscript(
     const k = key;
     ctx.waitUntil(
       Promise.all([
-        env.STORE.put(`t/${k}.json`, JSON.stringify(transcript), { httpMetadata: { contentType: "application/json" } }),
-        env.DB.prepare(
-          `INSERT OR REPLACE INTO transcripts (key, url, platform, title, duration, source, lang, chars, created_at, hits)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)`,
-        )
-          .bind(k, transcript.url, transcript.platform, transcript.title?.slice(0, 300) ?? null, transcript.duration ?? null,
-            transcript.source, transcript.transcriptLang ?? null, transcript.text.length, Math.floor(Date.now() / 1000))
-          .run(),
+        env.DB.batch([
+          env.DB.prepare(`INSERT OR REPLACE INTO transcript_bodies (key, body) VALUES (?1, ?2)`).bind(k, JSON.stringify(transcript)),
+          env.DB.prepare(
+            `INSERT OR REPLACE INTO transcripts (key, url, platform, title, duration, source, lang, chars, created_at, hits)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)`,
+          ).bind(k, transcript.url, transcript.platform, transcript.title?.slice(0, 300) ?? null, transcript.duration ?? null,
+            transcript.source, transcript.transcriptLang ?? null, transcript.text.length, Math.floor(Date.now() / 1000)),
+        ]),
         addUsage(env, userId, transcript.source === "whisper" ? (transcript.duration ?? 0) : 0),
         logRequest(env, { userId, url: url.toString(), key: k, cacheHit: false, ok: true, ms: Date.now() - t0, nodeId }),
       ]),

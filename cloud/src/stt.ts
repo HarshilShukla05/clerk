@@ -14,7 +14,7 @@ async function runWhisper(env: Env, b64: string, lang?: string): Promise<{ langu
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const out = (await env.AI.run(MODEL as any, input as any)) as any;
+      const out = (await env.AI!.run(MODEL as any, input as any)) as any;
       const segments: Segment[] = (out.segments ?? [])
         .map((s: any) => ({ start: Number(s.start ?? 0), end: Number(s.end ?? 0), text: String(s.text ?? "").trim() }))
         .filter((s: Segment) => s.text);
@@ -40,7 +40,7 @@ export async function transcribeParts(
     while (next < parts.length) {
       const i = next++;
       const part = parts[i];
-      const obj = await env.STORE.get(`tmp/${jobId}/${part.idx}`);
+      const obj = await env.STORE!.get(`tmp/${jobId}/${part.idx}`);
       if (!obj) throw new ClerkError("STT_FAILED", `Audio part ${part.idx} is missing.`);
       const r = await runWhisper(env, await obj.text(), lang);
       results[i] = { language: r.language, segments: r.segments.map((s) => ({ ...s, start: s.start + part.offset, end: s.end + part.offset })) };

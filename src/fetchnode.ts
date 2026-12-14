@@ -37,6 +37,8 @@ interface Job {
   lang?: string;
   mode: "auto" | "captions" | "whisper";
   maxDurationSec: number;
+  /** False: the service cannot transcribe audio, so this node must. */
+  cloudStt?: boolean;
 }
 
 class JobError extends Error {
@@ -177,6 +179,8 @@ async function handle(job: Job) {
   const t0 = Date.now();
   const progress = (msg: string) => send({ t: "progress", id: job.id, msg });
   const dir = await mkdtemp(join(tmpdir(), "clerk-"));
+  // Tell the dispatcher the job is alive during long steps (download, GPU queue).
+  const heartbeat = setInterval(() => progress("working"), 30_000);
   try {
     await checkUrl(job.url);
     progress("info");
@@ -221,6 +225,11 @@ async function handle(job: Job) {
       }
     }
 
+    // Without cloud speech-to-text this node must transcribe: refuse early if it cannot.
+    const mustLocal = job.cloudStt === false;
+    if (mustLocal && !localStt?.isReady()) {
+      throw new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
+    }
     progress("audio");
     let parts: { path: string; offset: number }[];
     try {
@@ -230,7 +239,7 @@ async function handle(job: Job) {
     }
     const total = meta.duration || (await audioDuration(join(dir, "audio.mp3")));
     if (total && total > job.maxDurationSec) throw tooLong(total, job.maxDurationSec, "audio");
-    if (localStt?.accepts()) {
+    if (localStt && (mustLocal ? localStt.isReady() : localStt.accepts())) {
       progress("transcribe-local");
       try {
         const stt = await localStt.transcribe(join(dir, "audio.mp3"), total || 60, job.lang);
@@ -242,8 +251,11 @@ async function handle(job: Job) {
         log(`job ${job.id} local-stt ${Date.now() - t0} ms ${job.url}`);
         return;
       } catch (e) {
+        if (mustLocal) throw new JobError("STT_FAILED", `Speech-to-text failed: ${(e as Error).message.slice(0, 200)}`, true);
         log(`local stt failed, uploading instead: ${(e as Error).message.slice(0, 200)}`);
       }
+    } else if (mustLocal) {
+      throw new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
     }
     progress("upload");
     await Promise.all(parts.map((p, i) => upload(job.id, i, p.path)));
@@ -259,6 +271,7 @@ async function handle(job: Job) {
     log(`job ${job.id} failed ${je.code}: ${je.message}`);
     send({ t: "fail", id: job.id, code: je.code, message: je.message, retry: je.retry, duration: je.duration });
   } finally {
+    clearInterval(heartbeat);
     active--;
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }

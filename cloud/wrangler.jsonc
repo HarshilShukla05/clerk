@@ -5,7 +5,6 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },
-  "limits": { "cpu_ms": 60000 },
   "vars": {
     // Public URL of this Worker. Set for production (e.g. https://clerk.example.com).
     "PUBLIC_URL": "",
@@ -14,7 +13,8 @@
   },
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "REPLACE_OAUTH_KV_ID" }],
   "d1_databases": [{ "binding": "DB", "database_name": "clerk", "database_id": "REPLACE_D1_ID", "migrations_dir": "migrations" }],
-  "r2_buckets": [{ "binding": "STORE", "bucket_name": "clerk-store" }],
+  // R2 is optional. Add it (and keep "ai") to let the service transcribe audio when no node GPU is free:
+  // "r2_buckets": [{ "binding": "STORE", "bucket_name": "clerk-store" }],
   "ai": { "binding": "AI" },
   "durable_objects": { "bindings": [{ "name": "DISPATCHER", "class_name": "Dispatcher" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dispatcher"] }],

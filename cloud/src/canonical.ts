@@ -74,6 +74,7 @@ export type ErrorCode =
   | "NO_SPEECH"
   | "FETCH_FAILED"
   | "STT_FAILED"
+  | "STT_UNAVAILABLE"
   | "INTERNAL";
 
 export async function sha256Hex(s: string): Promise<string> {

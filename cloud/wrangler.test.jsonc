@@ -9,9 +9,6 @@
   "observability": {
     "enabled": true
   },
-  "limits": {
-    "cpu_ms": 60000
-  },
   "vars": {
     "PUBLIC_URL": "http://127.0.0.1:8787",
     "ADMIN_EMAILS": "alice@example.com",
@@ -29,12 +26,6 @@
       "database_name": "clerk",
       "database_id": "local-d1",
       "migrations_dir": "migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "STORE",
-      "bucket_name": "clerk-store"
     }
   ],
   "durable_objects": {

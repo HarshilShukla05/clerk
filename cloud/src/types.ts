@@ -39,6 +39,8 @@ export interface FetchJob {
   lang?: string;
   mode: "auto" | "captions" | "whisper";
   maxDurationSec: number;
+  /** False: the service cannot transcribe audio, so the node must (on its own GPU). */
+  cloudStt?: boolean;
   /** Jobs with the same mergeKey that run at the same time share one fetch. */
   mergeKey?: string;
 }

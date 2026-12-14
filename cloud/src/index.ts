@@ -163,6 +163,7 @@ const defaultHandler = {
         if (!/^[\w-]{8,64}$/.test(jobId ?? "") || !/^\d{1,4}$/.test(idx ?? "")) return new Response("Bad path", { status: 400 });
         const len = Number(req.headers.get("Content-Length") || 0);
         if (len > 40 * 1024 * 1024) return new Response("Too large", { status: 413 });
+        if (!env.STORE) return new Response("Cloud speech-to-text is off", { status: 503 });
         await env.STORE.put(`tmp/${jobId}/${idx}`, req.body, { httpMetadata: { contentType: "text/plain" } });
         return new Response("ok");
       }
@@ -237,7 +238,8 @@ function provider(origin: string): OAuthProvider<Env> {
       scopesSupported: ["transcripts", "offline_access"],
       requiredScopes: ["transcripts"],
       resourceMetadata: { resource: `${origin}/mcp`, authorization_servers: [origin], resource_name: "Clerk" } as any,
-      accessTokenTTL: 3600,
+      // One day: fewer refreshes, because KV allows 1,000 writes a day on the free plan.
+      accessTokenTTL: 86400,
       refreshTokenIdleTTL: 90 * 24 * 3600,
     });
     providers.set(origin, p);

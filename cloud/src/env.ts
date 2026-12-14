@@ -5,8 +5,11 @@ export interface Env {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
   DB: D1Database;
-  STORE: R2Bucket;
-  AI: Ai;
+  /** Optional (R2 needs a payment method on file). With AI, it lets the service transcribe audio itself. */
+  STORE?: R2Bucket;
+  AI?: Ai;
+  /** "0" turns off cloud speech-to-text even when STORE and AI exist. */
+  CLOUD_STT?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
   USER_RATE?: RateLimit;
 

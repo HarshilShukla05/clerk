@@ -23,20 +23,28 @@ MCP client ──OAuth + /mcp──▶ Worker (this folder) ──▶ R2 cache h
 - **Storage**: D1 (users, monthly usage, request log), R2 (`t/` transcripts, `tmp/` audio parts),
   KV (OAuth grants, too-long cache).
 
-## Deploy
+## Deploy (Cloudflare free plan)
 
-Needs a Cloudflare account on **Workers Paid** ($5/month). The free plan allows 10 ms CPU per request,
-which is not enough.
+Everything here fits the Workers Free plan. No card is needed:
+
+- Transcripts and usage are in D1 (5 GB free). R2 is not used.
+- Speech-to-text runs on fetch nodes with a GPU (`LOCAL_STT=1`). Without R2 the service does not transcribe audio itself.
+- Access tokens last 1 day, so refreshes stay under KV's free limit of 1,000 writes a day.
+
+Free-plan limits to watch: 100,000 requests a day, 10 ms CPU per request, 1,000 KV writes a day
+(about 200 new sign-ins a day). `/status` and Workers Logs show when you get near them.
 
 ```bash
 cd cloud && npm ci
-npx wrangler login                      # or set CLOUDFLARE_API_TOKEN
+export CLOUDFLARE_API_TOKEN=...          # token with Workers Scripts, D1 and Workers KV edit rights
 npx wrangler kv namespace create OAUTH_KV          # put the id in wrangler.jsonc
 npx wrangler d1 create clerk                       # put the id in wrangler.jsonc
-npx wrangler r2 bucket create clerk-store
-npx wrangler r2 bucket lifecycle add clerk-store tmp-cleanup tmp/ --expire-days 1
 npx wrangler d1 migrations apply clerk --remote
 ```
+
+Optional, for overflow speech-to-text on Cloudflare (R2 needs a card on file, Workers AI gives
+10,000 free neurons a day, about 210 audio minutes): create the `clerk-store` bucket, add a
+lifecycle rule that deletes `tmp/` after 1 day, and uncomment `r2_buckets` in `wrangler.jsonc`.
 
 Set `PUBLIC_URL` and `ADMIN_EMAILS` in `wrangler.jsonc`, then the secrets:
 

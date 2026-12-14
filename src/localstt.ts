@@ -86,6 +86,11 @@ export class LocalStt {
     else w.resolve({ language: msg.language, segments: msg.segments ?? [] });
   }
 
+  /** True when the worker is up, whatever the queue. */
+  isReady(): boolean {
+    return this.ready && !!this.proc;
+  }
+
   /** True when the worker is up and the queue has room. */
   accepts(): boolean {
     return this.ready && !!this.proc && this.waiting.size <= this.maxWaiting;

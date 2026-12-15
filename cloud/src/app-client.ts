@@ -31,55 +31,86 @@ if (navigator.serviceWorker) {
   });
 }
 
-function setupAndroid() {
-  const install = $("install"), state = $("installState");
-  $("iphone").hidden = true;
-  const standalone = matchMedia("(display-mode: standalone)").matches;
-  if (signin.hidden && !standalone && !shareLaunch && !reopen && !input.value) form.before($("guide"));
-  let prompt;
-  function installed() {
+const android = /Android/i.test(navigator.userAgent);
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+$("android").hidden = !android;
+$("iphone").hidden = android;
+if (ios) {
+  $("intro").textContent = "Sharing Reels requires the iPhone Shortcut.";
+}
+
+function setupInstall() {
+  const install = $("install"), state = $("installState"), help = $("installHelp");
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (standalone) return;
+  let deferred, installed = false;
+  // A browser may never expose a prompt. Keep the manual path available on phones.
+  install.hidden = !(android || ios);
+  if (ios) {
+    $("chromeMenu").hidden = true;
+    $("safariMenu").hidden = $("shortcutNote").hidden = false;
+    $("confirmStep").textContent = "Tap Add";
+  } else if (!android) {
+    install.querySelector("span").textContent = "Install Clerk";
+  }
+  function markInstalled() {
+    installed = true;
+    deferred = null;
     install.hidden = true;
-    state.hidden = true;
+    help.close();
   }
-  if (standalone) {
-    installed();
-  } else {
-    window.addEventListener("beforeinstallprompt", e => {
-      e.preventDefault();
-      prompt = e;
-      state.hidden = true;
-      install.hidden = false;
-    });
-    install.onclick = async () => {
-      const current = prompt;
-      install.hidden = true;
-      prompt = null;
-      state.hidden = false;
-      try {
-        await current.prompt();
-        if ((await current.userChoice).outcome === "accepted") {
-          state.textContent = "Wait for Chrome to finish installing Clerk, then test sharing.";
-          return;
-        }
-      } catch {}
-      $("help").open = true;
-    };
-    window.addEventListener("appinstalled", () => {
-      install.hidden = true;
-      state.hidden = false;
-      state.textContent = "When Clerk appears in Settings → Apps, test sharing.";
-      $("help").open = true;
-    });
-  }
+  window.addEventListener("appinstalled", () => {
+    markInstalled();
+    state.textContent = "Clerk added. Sign in once to start sharing.";
+    if (signin.hidden) state.textContent = "Clerk added. Share a video to try it.";
+  });
   if (navigator.getInstalledRelatedApps) {
     navigator.getInstalledRelatedApps().then(apps => {
-      if (apps.some(a => a.platform === "webapp")) {
-        installed();
-        if ($("guide").nextElementSibling === form) $("histbox").before($("guide"));
-      }
+      if (apps.some(a => a.platform === "webapp")) markInstalled();
     }).catch(() => {});
   }
 
+  window.addEventListener("beforeinstallprompt", event => {
+    if (installed) return;
+    event.preventDefault();
+    deferred = event;
+    state.textContent = "";
+    install.hidden = $("promptNow").hidden = false;
+  });
+  install.onclick = $("promptNow").onclick = async () => {
+    if (!deferred) {
+      help.showModal();
+      return;
+    }
+    // The event is single-use. Call prompt synchronously during the user's tap.
+    const current = deferred;
+    deferred = null;
+    install.disabled = true;
+    $("promptNow").hidden = true;
+    help.close();
+    try {
+      await current.prompt();
+      const { outcome } = await current.userChoice;
+      if (installed) return; // appinstalled can arrive before userChoice.
+      if (outcome === "accepted") {
+        install.hidden = true;
+        state.textContent = "Installing Clerk…";
+      } else if (!android && !ios && !deferred) install.hidden = true;
+    } catch {
+      if (installed) return;
+      if (android || ios) help.showModal();
+      else {
+        install.hidden = true;
+        state.textContent = "Open the browser menu to install Clerk.";
+      }
+    } finally {
+      install.disabled = false;
+    }
+  };
+}
+
+if (android) {
   // The outgoing share promise cannot tell us which app was selected.
   // Confirm success only inside the receiving Clerk window.
   if (navigator.share) {
@@ -95,10 +126,6 @@ function setupAndroid() {
     };
   }
 }
-if (/Android/i.test(navigator.userAgent)) setupAndroid();
-else if (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
-         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) $("android").hidden = true;
-
 const hasText = item => typeof item?.text === "string" && item.text.trim().length > 0;
 const key = "clerk.history";
 function recent() {
@@ -183,7 +210,7 @@ async function run() {
   const text = input.value.trim();
   if (input.disabled || !text) return;
   if (!signin.hidden) {
-    status("Sign in first, then tap Get text.");
+    status("Sign in first. We’ll keep your link here.");
     return;
   }
   input.disabled = $("submit").disabled = $("paste").disabled = true;
@@ -211,7 +238,7 @@ async function run() {
     }
     save(item);
     input.value = "";
-    if (shareLaunch) $("guide").hidden = true;
+    $("guide").hidden = true;
     show(item);
     pending = item;
     if (document.hidden) {
@@ -252,7 +279,6 @@ renderRecent();
 if (shareLaunch) {
   if (input.value === testUrl) {
     input.value = "";
-    $("installState").hidden = true;
     status("Sharing works. Choose Clerk when you share a Reel link.", "ok");
   } else if (!input.value) {
     status("No link came through. In Instagram, choose Share to… or Copy link.", "err");
@@ -272,4 +298,7 @@ if (shareLaunch) {
     }
   } catch {}
 }
+// Keep the shared link, returning sign-in or notification ahead of onboarding.
+if (shareLaunch || reopen || input.value) $("guide").hidden = true;
+else setupInstall();
 })();`;

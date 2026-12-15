@@ -54,7 +54,13 @@ try {
     return route.fulfill({ response, headers: { ...response.headers(), location: url.href } });
   });
   await page.addInitScript(() => {
-    // Simulate the outgoing Android sheet only. The receiving form is real.
+    // Drive prompt timing deterministically. The manifest and receiving form are real.
+    window.addEventListener("beforeinstallprompt", event => {
+      if (event.isTrusted) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    });
     Object.defineProperty(navigator, "share", { value: async data => { window.sent = data; } });
   });
   const status = text => page.locator("#status").filter({ hasText: text }).waitFor();
@@ -90,25 +96,48 @@ try {
   assert.equal(target.enctype, "multipart/form-data");
   assert.deepEqual(target.params.files[0].accept, ["text/plain", "text/uri-list", "text/html"]);
   assert.deepEqual((await cdp.send("Page.getInstallabilityErrors")).installabilityErrors, []);
-  await page.evaluate(() => {
+  const offerInstall = outcome => page.evaluate(outcome => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
-    event.prompt = async () => { window.prompted = true; };
-    event.userChoice = Promise.resolve({ outcome: "accepted" });
-    window.dispatchEvent(event);
-  });
+    event.prompt = async () => {
+      window.prompted = (window.prompted || 0) + 1;
+      if (outcome === "error") throw new Error("Prompt unavailable");
+    };
+    event.userChoice = Promise.resolve({ outcome });
+    return !window.dispatchEvent(event);
+  }, outcome);
+  assert.equal(await page.innerText("#install"), "Add to Home Screen");
+  await page.click("#install");
+  assert(await page.isVisible("#chromeMenu"));
+  assert(await page.isHidden("#safariMenu"));
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 820 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert(await page.locator("#installHelp").evaluate(el => el.scrollWidth <= el.clientWidth));
   }
   await page.setViewportSize({ width: 390, height: 820 });
+  assert(await offerInstall("dismissed"));
+  await page.click("#promptNow");
+  assert(await page.isHidden("#installHelp"));
   await page.click("#install");
-  assert(await page.evaluate(() => window.prompted));
+  assert(await page.isVisible("#chromeMenu"));
+  assert.equal(await page.evaluate(() => window.prompted), 1);
+  await page.keyboard.press("Escape");
+  assert(await offerInstall("error"));
+  await page.click("#install");
+  assert(await page.isVisible("#chromeMenu"));
+  await page.click("#installHelp .close");
+  assert(await offerInstall("accepted"));
+  await page.click("#install");
+  assert.equal(await page.evaluate(() => window.prompted), 3);
   assert(await page.isHidden("#install"));
   assert(await page.isHidden("#iphone"));
   await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
-  assert.match(await page.innerText("#installState"), /Settings/);
-  console.log("ok - Chrome installability, parsed target, service worker, CSP and widths");
+  assert.match(await page.innerText("#installState"), /Clerk added/);
+  assert.equal(await offerInstall("accepted"), false);
+  assert(await page.isHidden("#install"));
+  console.log("ok - manifest, service worker, CSP, widths, late, dismissed, failed and accepted prompts");
 
+  await page.click("#help summary");
   await page.click("#test");
   const sent = await page.evaluate(() => window.sent);
   assert.deepEqual(sent, { text: base + "/app?share-test=1" });
@@ -120,9 +149,11 @@ try {
   await status("No link came through");
   await submitShare({ text: "Watch this! " + reel + "?igsh=abc", title: "A Reel" });
   await status("Sign in first");
+  assert(await page.isHidden("#install"));
   assert.equal(requests, 0);
   await page.click("#login");
   await status("Link ready");
+  assert(await page.isHidden("#install"));
   assert.equal(await page.inputValue("#link"), reel + "?igsh=abc");
   assert.equal(requests, 0);
   console.log("ok - share test and missing links cost nothing, sign-in restores the link");
@@ -222,6 +253,15 @@ try {
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { value: "iPhone" }));
   await page.goto(base + "/app");
   assert(await page.isHidden("#android"));
+  assert.match(await page.innerText("#intro"), /Shortcut/);
+  await page.click("#install");
+  assert(await page.isVisible("#safariMenu"));
+  assert(await page.isHidden("#chromeMenu"));
+  assert.equal(await page.getAttribute("#shortcutNote a", "href"), "/app/ios");
+  await page.click("#installHelp .close");
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.reload();
+  assert(await page.isHidden("#install"));
   await page.click("#iphone a");
   assert.equal(page.url(), base + "/app/ios");
   assert.match(await page.innerText("body"), /Otherwise/);

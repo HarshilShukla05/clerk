@@ -14,13 +14,14 @@ import host from "../../design/landing/peeps/host.svg";
 import moHero from "../../design/landing/peeps/mo-hero.svg";
 import moPaste from "../../design/landing/peeps/mo-paste.svg";
 import moScroll from "../../design/landing/peeps/mo-scroll.svg";
+import moStuck from "../../design/landing/peeps/mo-stuck.svg";
 import moWait from "../../design/landing/peeps/mo-wait.svg";
 import moWin from "../../design/landing/peeps/mo-win.svg";
 import student from "../../design/landing/peeps/student.svg";
 
 const PEEPS: Record<string, string> = {
   cook, creator, dev, gym, host, student,
-  "mo-hero": moHero, "mo-paste": moPaste, "mo-scroll": moScroll, "mo-wait": moWait, "mo-win": moWin,
+  "mo-hero": moHero, "mo-paste": moPaste, "mo-scroll": moScroll, "mo-stuck": moStuck, "mo-wait": moWait, "mo-win": moWin,
 };
 
 let csp = "";

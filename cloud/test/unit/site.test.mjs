@@ -12,7 +12,7 @@ describe("landing page", () => {
     for (const s of ['rel="canonical"', 'property="og:image"', 'name="twitter:card"', 'rel="icon"']) expect(html).toContain(s);
   });
   it("names only peeps the Worker serves", () => {
-    const served = ["cook", "creator", "dev", "gym", "host", "student", "mo-hero", "mo-paste", "mo-scroll", "mo-wait", "mo-win"];
+    const served = ["cook", "creator", "dev", "gym", "host", "student", "mo-hero", "mo-paste", "mo-scroll", "mo-stuck", "mo-wait", "mo-win"];
     for (const m of html.matchAll(/peeps\/([a-z-]+)\.svg/g)) expect(served).toContain(m[1]);
   });
 });

@@ -44,7 +44,13 @@
       ]
     }
   ],
+  "triggers": { "crons": ["17 3 * * *"] },
   "ratelimits": [
+    {
+      "name": "AUTH_RATE",
+      "namespace_id": "1002",
+      "simple": { "limit": 20, "period": 60 }
+    },
     {
       "name": "USER_RATE",
       "namespace_id": "1001",

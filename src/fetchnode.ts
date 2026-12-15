@@ -23,7 +23,7 @@ import { run } from "./run.js";
 import { parseSubtitles } from "./vtt.js";
 import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, toMeta, type RawInfo } from "./ytdlp.js";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const CLERK_URL = (process.env.CLERK_URL || "").replace(/\/$/, "");
 const TOKEN = process.env.NODE_TOKEN || "";
 const NODE_ID = (process.env.NODE_ID || hostname()).replace(/[^\w.-]/g, "").slice(0, 64);
@@ -91,7 +91,15 @@ function classify(err: unknown): JobError {
   if (/unsupported url/i.test(msg)) return new JobError("UNSUPPORTED", "That link is not a video this service can read.");
   if (/404|not found|unavailable|removed|does not exist|no video formats|no media found|deleted/i.test(msg)) return new JobError("NOT_FOUND", "The video was not found. It may be deleted or private.");
   if (/timed out|timeout|ETIMEDOUT|ECONNRESET/i.test(msg)) return new JobError("TIMEOUT", "The platform did not respond in time.", true);
-  return new JobError("FETCH_FAILED", msg.split("\n").slice(-2).join(" ").slice(0, 400), true);
+  return new JobError("FETCH_FAILED", scrub(msg.split("\n").slice(-2).join(" ")).slice(0, 400), true);
+}
+
+/** Remove local file paths and private addresses from messages that go back to users. */
+function scrub(s: string): string {
+  return s
+    .replace(/(?:\/(?:home|tmp|root|var|usr|opt|Users|run)\/|[A-Z]:\\)[^\s'"]*/g, "<path>")
+    .replace(/\b(?:10|127|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){1,3}\b/g, "<address>")
+    .replace(/Traceback[\s\S]*/, "");
 }
 
 // ---------- connection ----------
@@ -175,6 +183,11 @@ async function audioDuration(path: string): Promise<number> {
 }
 
 async function handle(job: Job) {
+  // The dispatcher sends no more than CAPACITY jobs; refuse extra ones in case it does.
+  if (active >= CAPACITY) {
+    send({ t: "fail", id: job.id, code: "BUSY", message: "This node is full.", retry: true });
+    return;
+  }
   active++;
   const t0 = Date.now();
   const progress = (msg: string) => send({ t: "progress", id: job.id, msg });
@@ -233,7 +246,7 @@ async function handle(job: Job) {
     progress("audio");
     let parts: { path: string; offset: number }[];
     try {
-      ({ parts } = await downloadAudio(info, dir, PART_SECONDS));
+      ({ parts } = await downloadAudio(info, dir, PART_SECONDS, job.maxDurationSec));
     } catch (e) {
       throw classify(e);
     }
@@ -269,7 +282,7 @@ async function handle(job: Job) {
   } catch (e) {
     const je = classify(e);
     log(`job ${job.id} failed ${je.code}: ${je.message}`);
-    send({ t: "fail", id: job.id, code: je.code, message: je.message, retry: je.retry, duration: je.duration });
+    send({ t: "fail", id: job.id, code: je.code, message: scrub(je.message), retry: je.retry, duration: je.duration });
   } finally {
     clearInterval(heartbeat);
     active--;

@@ -1,5 +1,5 @@
 /** Share-tracking parameters that never change which video a link points to. */
-const TRACKING = /^(utm_|igsh|igshid|si$|feature$|fbclid|ref$|ref_src|share_|_r$|is_from_webapp|sender_device|_t$|mibextid|rdid|xmt|s$)/i;
+const TRACKING = /^(utm_|igsh|igshid|knvt|si$|feature$|fbclid|ref$|ref_src|share_|_r$|is_from_webapp|sender_device|_t$|mibextid|rdid|xmt|s$)/i;
 
 export function normalizeUrl(input: string): URL {
   const raw = input.trim().replace(/^<|>$/g, "");
@@ -75,6 +75,7 @@ export type ErrorCode =
   | "FETCH_FAILED"
   | "STT_FAILED"
   | "STT_UNAVAILABLE"
+  | "BUSY"
   | "INTERNAL";
 
 export async function sha256Hex(s: string): Promise<string> {

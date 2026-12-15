@@ -25,6 +25,10 @@ export type DispatchOutcome =
 
 /** No message from the node for this long = the job is lost. Progress messages reset it. */
 const IDLE_MS = 90_000;
+/** Jobs that wait for a free node slot, at most. More than this: refuse with BUSY. */
+const MAX_QUEUE = 20;
+/** A queued job that gets no slot in this time fails with BUSY. */
+const QUEUE_MS = 120_000;
 
 /**
  * One global coordinator. Fetch nodes keep a WebSocket open to it (outbound
@@ -35,6 +39,8 @@ export class Dispatcher extends DurableObject<Env> {
   private pending = new Map<string, Pending>();
   /** mergeKey -> job id, so requests for the same new video share one fetch. */
   private byKey = new Map<string, string>();
+  /** Jobs waiting for a free slot, oldest first. */
+  private queue: Pending[] = [];
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -74,8 +80,8 @@ export class Dispatcher extends DurableObject<Env> {
     return n;
   }
 
-  private pick(exclude: Set<string>): { ws: WebSocket; att: NodeAttachment } | null {
-    const candidates = this.nodes().filter((n) => !exclude.has(n.att.nodeId));
+  private pick(exclude: Set<string>, freeOnly = false): { ws: WebSocket; att: NodeAttachment } | null {
+    const candidates = this.nodes().filter((n) => !exclude.has(n.att.nodeId) && (!freeOnly || this.load(n.att.nodeId) < n.att.capacity));
     if (!candidates.length) return null;
     candidates.sort((a, b) => this.load(a.att.nodeId) / a.att.capacity - this.load(b.att.nodeId) / b.att.capacity);
     return candidates[0];
@@ -98,13 +104,28 @@ export class Dispatcher extends DurableObject<Env> {
 
   private send(p: Pending) {
     clearTimeout(p.timer);
-    const node = this.pick(p.tried);
-    if (!node) {
+    const candidates = this.nodes().filter((n) => !p.tried.has(n.att.nodeId));
+    if (!candidates.length) {
       this.finish(p.job.id, {
         ok: false,
         code: p.tried.size ? "FETCH_FAILED" : "NO_NODES",
         message: p.tried.size ? "The fetch node stopped responding." : "No fetch node is online right now.",
       });
+      return;
+    }
+    const node = this.pick(p.tried, true);
+    if (!node) {
+      // Every node is full: wait in line for a slot, or refuse when the line is long.
+      if (this.queue.length >= MAX_QUEUE) {
+        this.finish(p.job.id, { ok: false, code: "BUSY", message: "The service is very busy right now. Try again in a few minutes." });
+        return;
+      }
+      p.nodeId = "";
+      this.queue.push(p);
+      p.timer = setTimeout(() => {
+        this.queue = this.queue.filter((q) => q !== p);
+        this.finish(p.job.id, { ok: false, code: "BUSY", message: "The service is very busy right now. Try again in a few minutes." });
+      }, QUEUE_MS);
       return;
     }
     p.nodeId = node.att.nodeId;
@@ -116,6 +137,20 @@ export class Dispatcher extends DurableObject<Env> {
       return;
     }
     this.arm(p);
+  }
+
+  /** Give freed slots to queued jobs. */
+  private drain() {
+    while (this.queue.length) {
+      const p = this.queue[0];
+      if (!this.pending.has(p.job.id)) {
+        this.queue.shift();
+        continue;
+      }
+      if (!this.pick(p.tried, true)) return;
+      this.queue.shift();
+      this.send(p);
+    }
   }
 
   private arm(p: Pending) {
@@ -137,6 +172,7 @@ export class Dispatcher extends DurableObject<Env> {
       ? { ...outcome, shared, jobId: p.job.id }
       : { ...outcome, nodeId: outcome.nodeId ?? (p.nodeId || undefined) };
     for (const w of p.waiters) w(out);
+    this.drain();
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
@@ -155,6 +191,7 @@ export class Dispatcher extends DurableObject<Env> {
           capacity: Math.max(1, Math.min(16, Number(msg.capacity) || 3)),
           version: String(msg.version ?? "?").slice(0, 40),
         });
+        this.drain();
         break;
       case "progress": {
         const p = this.pending.get(msg.id);
@@ -198,6 +235,7 @@ export class Dispatcher extends DurableObject<Env> {
     const stillThere = this.nodes().some((n) => n.att.nodeId === att.nodeId && n.ws !== ws);
     if (stillThere) return;
     for (const p of this.pending.values()) if (p.nodeId === att.nodeId) this.send(p);
+    this.drain();
   }
 
   /** RPC: node status for /status and the admin page. */
@@ -211,6 +249,7 @@ export class Dispatcher extends DurableObject<Env> {
         connectedSec: Math.round((Date.now() - n.att.connectedAt) / 1000),
       })),
       pending: this.pending.size,
+      queued: this.queue.length,
     };
   }
 }

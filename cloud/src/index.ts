@@ -6,6 +6,8 @@ import { handleMcp } from "./mcp";
 import { accountPage, consentPage, landing, legal, message, page, esc } from "./pages";
 import { clearSessionCookie, readCookie, sessionCookie, sessionUserId, sign, verify } from "./session";
 import { billingCheckout, billingWebhook, billingReady } from "./billing";
+import { adminDashboard } from "./admin";
+import { cleanup, guard, recordEvent } from "./guard";
 
 export { Dispatcher } from "./dispatcher";
 
@@ -39,8 +41,16 @@ const defaultHandler = {
           return legal("terms");
         case "GET /health":
           return new Response("ok");
-        case "GET /status":
-          return status(env);
+        case "GET /status": {
+          // Cached for 30 s, so a flood of status checks costs almost nothing.
+          const cache = (caches as unknown as { default: Cache }).default;
+          const hit = await cache.match(req.url);
+          if (hit) return hit;
+          const res = await status(env);
+          res.headers.set("Cache-Control", "public, max-age=30");
+          ctx.waitUntil(cache.put(req.url, res.clone()));
+          return res;
+        }
 
         // ---- MCP OAuth: consent, then Google ----
         case "GET /authorize": {
@@ -76,6 +86,13 @@ const defaultHandler = {
           }
           const g = await exchangeGoogleCode(env, url.searchParams.get("code")!, B + MCP_CALLBACK, data.verifier);
           const user = await upsertGoogleUser(env, g);
+          const client = await oauth.lookupClient(original.clientId).catch(() => null);
+          ctx.waitUntil(
+            Promise.all([
+              user.isNew ? recordEvent(env, "signup", user.id, "via app") : null,
+              recordEvent(env, "connect", user.id, client?.clientName || new URL(original.redirectUri).hostname),
+            ]),
+          );
           const { redirectTo } = await oauth.completeAuthorization({
             request: original,
             userId: user.id,
@@ -114,6 +131,7 @@ const defaultHandler = {
           if (!code) return message("Sign-in cancelled", "You did not finish signing in with Google.");
           const g = await exchangeGoogleCode(env, code, B + WEB_CALLBACK, verifier);
           const user = await upsertGoogleUser(env, g);
+          ctx.waitUntil(recordEvent(env, user.isNew ? "signup" : "signin", user.id, "website"));
           const h = new Headers({ Location: "/account" });
           h.append("Set-Cookie", await sessionCookie(env, user.id));
           h.append("Set-Cookie", `${LOGIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
@@ -154,7 +172,7 @@ const defaultHandler = {
           const user = uid ? await getUser(env, uid) : null;
           const admins = env.ADMIN_EMAILS.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
           if (!user || !admins.includes(user.email.toLowerCase())) return message("Not found", "", 404);
-          return admin(env);
+          return adminDashboard(env);
         }
       }
       if (req.method === "PUT" && url.pathname.startsWith("/node/upload/")) {
@@ -201,27 +219,6 @@ async function status(env: Env): Promise<Response> {
   });
 }
 
-async function admin(env: Env): Promise<Response> {
-  const s = await env.DISPATCHER.get(env.DISPATCHER.idFromName("global")).status();
-  const day = Math.floor(Date.now() / 1000) - 86400;
-  const stats = await env.DB.batch([
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM users`),
-    env.DB.prepare(`SELECT COUNT(*) AS n, SUM(ok) AS ok, SUM(cache_hit) AS hits FROM requests WHERE created_at > ?1`).bind(day),
-    env.DB.prepare(`SELECT error_code, COUNT(*) AS n FROM requests WHERE ok = 0 AND created_at > ?1 GROUP BY error_code ORDER BY n DESC`).bind(day),
-    env.DB.prepare(`SELECT url, error_code, ms, created_at FROM requests ORDER BY created_at DESC LIMIT 30`),
-  ]);
-  const [users, reqs, errs, recent] = stats.map((x) => x.results as any[]);
-  return page(
-    "Clerk admin",
-    `<h1>Admin</h1><h2>Nodes</h2><table><tr><th>id</th><th>version</th><th>busy/cap</th><th>connected</th></tr>${s.nodes
-      .map((n) => `<tr><td>${esc(n.id)}</td><td>${esc(n.version)}</td><td>${n.busy}/${n.capacity}</td><td>${n.connectedSec}s</td></tr>`)
-      .join("")}</table>
-<h2>Last 24 h</h2><p>Users: ${users[0].n} · Requests: ${reqs[0].n} · OK: ${reqs[0].ok ?? 0} · Cache hits: ${reqs[0].hits ?? 0}</p>
-<table>${errs.map((e) => `<tr><td>${esc(e.error_code)}</td><td>${e.n}</td></tr>`).join("")}</table>
-<h2>Recent</h2><table>${recent.map((r) => `<tr><td>${esc(r.url)}</td><td>${esc(r.error_code ?? "ok")}</td><td>${r.ms} ms</td></tr>`).join("")}</table>`,
-  );
-}
-
 const providers = new Map<string, OAuthProvider<Env>>();
 
 function provider(origin: string): OAuthProvider<Env> {
@@ -248,8 +245,16 @@ function provider(origin: string): OAuthProvider<Env> {
 }
 
 export default {
-  fetch(req: Request, env: Env, ctx: ExecutionContext) {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    const blocked = await guard(req, env).catch((e) => {
+      console.error("guard failed", e);
+      return null;
+    });
+    if (blocked) return blocked;
     const origin = (env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "");
     return provider(origin).fetch(req, env, ctx);
+  },
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(cleanup(env));
   },
 } satisfies ExportedHandler<Env>;

@@ -7,8 +7,22 @@ import type { VideoMeta } from "./types.js";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type RawInfo = Record<string, any>;
 
+/**
+ * Only the extractors of the supported sites. This turns off the "generic" extractor, so a
+ * post that links to another address (for example a router on the node's home network)
+ * cannot make yt-dlp fetch it. Override with YTDLP_EXTRACTORS (comma-separated, regexes allowed).
+ */
+export const EXTRACTORS =
+  process.env.YTDLP_EXTRACTORS ||
+  "instagram.*,youtube.*,tiktok.*,twitter.*,facebook.*,threads.*,vimeo.*,reddit.*,linkedin.*,snapchat.*,pinterest.*," +
+    "twitch.*,dailymotion.*,soundcloud.*,applepodcasts.*,spotify.*,loom.*,rumble.*,bilibili.*,ted.*,streamable.*,kick.*,bluesky.*";
+
+/** Largest audio download, in bytes (yt-dlp --max-filesize). */
+const MAX_DOWNLOAD = process.env.YTDLP_MAX_FILESIZE || "600M";
+
 function baseArgs(): string[] {
-  const a = ["--no-warnings", "--no-playlist", "--no-progress"];
+  // --ignore-config: no config file on the machine can add options (for example --exec).
+  const a = ["--ignore-config", "--no-warnings", "--no-playlist", "--no-progress", "--use-extractors", EXTRACTORS];
   if (config.cookiesFile) a.push("--cookies", config.cookiesFile);
   if (config.cookiesFromBrowser) a.push("--cookies-from-browser", config.cookiesFromBrowser);
   if (config.proxy) a.push("--proxy", config.proxy);
@@ -125,23 +139,27 @@ export async function downloadAudio(
   info: RawInfo,
   dir: string,
   partSeconds = 1200,
+  maxSeconds = 0,
 ): Promise<{ parts: { path: string; offset: number }[] }> {
   const infoPath = await saveInfo(info, dir);
   await run(config.ytdlp, [
     ...baseArgs(),
     "--load-info-json",
     infoPath,
+    "--max-filesize",
+    MAX_DOWNLOAD,
     "-f",
     "bestaudio/best",
     "-o",
     join(dir, "src.%(ext)s"),
   ]);
   const src = (await readdir(dir)).find((f) => f.startsWith("src.") && !f.endsWith(".part"));
-  if (!src) throw new Error("Audio download produced no file.");
+  if (!src) throw new Error("Audio download produced no file. It may be larger than the size limit.");
   const srcPath = join(dir, src);
 
   const mp3 = join(dir, "audio.mp3");
-  const enc = ["-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k"];
+  // -t: never convert more audio than the plan allows, even when the site reports no duration.
+  const enc = ["-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", ...(maxSeconds > 0 ? ["-t", String(maxSeconds + 1)] : [])];
   await run(config.ffmpeg, ["-y", "-loglevel", "error", "-i", srcPath, ...enc, mp3]);
 
   const LIMIT = 24 * 1024 * 1024;

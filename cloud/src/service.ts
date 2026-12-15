@@ -49,6 +49,7 @@ export async function getTranscript(
     }
     const user = await getUser(env, userId);
     if (!user) throw new ClerkError("NOT_SIGNED_IN", "Your account was not found. Reconnect the connector.");
+    ctx.waitUntil(env.DB.prepare(`UPDATE users SET last_seen_at = ?1 WHERE id = ?2`).bind(Math.floor(Date.now() / 1000), userId).run().catch(() => {}));
     const acct = await accountSummary(env, user);
     if (acct.left <= 0) {
       throw new ClerkError(

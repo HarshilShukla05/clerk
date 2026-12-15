@@ -17,8 +17,9 @@ export interface User {
 export async function upsertGoogleUser(
   env: Env,
   g: { sub: string; email: string; name?: string; picture?: string },
-): Promise<User> {
+): Promise<User & { isNew: boolean }> {
   const now = Math.floor(Date.now() / 1000);
+  const existed = await env.DB.prepare(`SELECT 1 AS x FROM users WHERE google_sub = ?1`).bind(g.sub).first();
   await env.DB.prepare(
     `INSERT INTO users (id, google_sub, email, name, picture, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
      ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture`,
@@ -27,7 +28,7 @@ export async function upsertGoogleUser(
     .run();
   const u = await env.DB.prepare(`SELECT * FROM users WHERE google_sub = ?1`).bind(g.sub).first<User>();
   if (!u) throw new Error("user upsert failed");
-  return u;
+  return { ...u, isNew: !existed };
 }
 
 export function getUser(env: Env, id: string): Promise<User | null> {

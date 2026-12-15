@@ -34,8 +34,13 @@ export async function challenge(verifier: string): Promise<string> {
   return b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
 }
 
+/** Test hooks work only when the service runs on localhost. */
+function testHook(env: Env, v?: string): string | undefined {
+  return v && /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env.PUBLIC_URL || "") ? v : undefined;
+}
+
 export async function googleAuthorizeUrl(env: Env, redirectUri: string, state: string, verifier: string): Promise<string> {
-  const u = new URL(env.GOOGLE_AUTH_URL || AUTH_URL);
+  const u = new URL(testHook(env, env.GOOGLE_AUTH_URL) || AUTH_URL);
   u.searchParams.set("client_id", googleClientId(env));
   u.searchParams.set("redirect_uri", redirectUri);
   u.searchParams.set("response_type", "code");
@@ -53,7 +58,8 @@ export async function googleAuthorizeUrl(env: Env, redirectUri: string, state: s
  * are trusted without a separate signature check (OIDC Core 3.1.3.7).
  */
 export async function exchangeGoogleCode(env: Env, code: string, redirectUri: string, verifier: string): Promise<GoogleProfile> {
-  const res = await fetch(env.GOOGLE_TOKEN_URL || TOKEN_URL, {
+  const tokenUrl = testHook(env, env.GOOGLE_TOKEN_URL);
+  const res = await fetch(tokenUrl || TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -70,7 +76,7 @@ export async function exchangeGoogleCode(env: Env, code: string, redirectUri: st
   if (!tok.id_token) throw new Error("Google returned no id_token");
   const payload = JSON.parse(new TextDecoder().decode(b64decode(tok.id_token.split(".")[1]))) as GoogleProfile & { aud: string; iss: string; exp: number };
   if (payload.aud !== googleClientId(env)) throw new Error("id_token audience mismatch");
-  if (!env.GOOGLE_TOKEN_URL && payload.iss !== "https://accounts.google.com" && payload.iss !== "accounts.google.com") throw new Error("id_token issuer mismatch");
+  if (!tokenUrl && payload.iss !== "https://accounts.google.com" && payload.iss !== "accounts.google.com") throw new Error("id_token issuer mismatch");
   if (payload.exp * 1000 < Date.now() - 60_000) throw new Error("id_token expired");
   if (payload.email_verified === false) throw new Error("Google email is not verified");
   return payload;

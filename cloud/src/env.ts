@@ -12,6 +12,8 @@ export interface Env {
   CLOUD_STT?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
   USER_RATE?: RateLimit;
+  /** Per-IP limit for sign-in and OAuth endpoints that need no token. */
+  AUTH_RATE?: RateLimit;
 
   PUBLIC_URL: string;
   ADMIN_EMAILS: string;

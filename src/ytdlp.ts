@@ -22,18 +22,31 @@ export const EXTRACTORS =
 /** Largest audio download, in bytes (yt-dlp --max-filesize). */
 const MAX_DOWNLOAD = process.env.YTDLP_MAX_FILESIZE || "600M";
 
-function baseArgs(): string[] {
+/** The proxy for this link: PROXY_URL for PROXY_SITES, else YTDLP_PROXY (if any). */
+export function proxyFor(url: string): string {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    /* not a URL */
+  }
+  if (config.sitesProxy && config.proxySites.some((d) => host === d || host.endsWith(`.${d}`))) return config.sitesProxy;
+  return config.proxy;
+}
+
+function baseArgs(url = ""): string[] {
   // --ignore-config: no config file on the machine can add options (for example --exec).
   const a = ["--ignore-config", "--no-warnings", "--no-playlist", "--no-progress", "--use-extractors", EXTRACTORS];
   if (config.cookiesFile) a.push("--cookies", config.cookiesFile);
   if (config.cookiesFromBrowser) a.push("--cookies-from-browser", config.cookiesFromBrowser);
-  if (config.proxy) a.push("--proxy", config.proxy);
+  const proxy = proxyFor(url);
+  if (proxy) a.push("--proxy", proxy);
   return a;
 }
 
 export async function fetchInfo(url: string): Promise<RawInfo> {
   try {
-    const { stdout } = await run(config.ytdlp, [...baseArgs(), "-J", url], 120_000);
+    const { stdout } = await run(config.ytdlp, [...baseArgs(url), "-J", url], 120_000);
     return JSON.parse(stdout);
   } catch (err) {
     const msg = (err as Error).message;
@@ -114,7 +127,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export async function downloadSubtitle(info: RawInfo, choice: SubChoice, dir: string): Promise<string> {
   const infoPath = await saveInfo(info, dir);
   await run(config.ytdlp, [
-    ...baseArgs(),
+    ...baseArgs(info.webpage_url || info.original_url || ""),
     "--load-info-json",
     infoPath,
     "--skip-download",
@@ -145,7 +158,7 @@ export async function downloadAudio(
 ): Promise<{ parts: { path: string; offset: number }[] }> {
   const infoPath = await saveInfo(info, dir);
   await run(config.ytdlp, [
-    ...baseArgs(),
+    ...baseArgs(info.webpage_url || info.original_url || ""),
     "--load-info-json",
     infoPath,
     "--max-filesize",

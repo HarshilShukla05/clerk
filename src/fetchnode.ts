@@ -21,9 +21,9 @@ import { config } from "./config.js";
 import { LocalStt } from "./localstt.js";
 import { run } from "./run.js";
 import { parseSubtitles } from "./vtt.js";
-import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, toMeta, type RawInfo } from "./ytdlp.js";
+import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, proxyFor, toMeta, type RawInfo } from "./ytdlp.js";
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const CLERK_URL = (process.env.CLERK_URL || "").replace(/\/$/, "");
 const TOKEN = process.env.NODE_TOKEN || "";
 const NODE_ID = (process.env.NODE_ID || hostname()).replace(/[^\w.-]/g, "").slice(0, 64);
@@ -78,6 +78,8 @@ async function checkUrl(raw: string) {
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new JobError("BAD_URL", "Only http(s) links.");
   const h = u.hostname.toLowerCase();
   if (!SUPPORTED.some((s) => h === s || h.endsWith(`.${s}`))) throw new JobError("UNSUPPORTED", "This site is not supported.");
+  // Sites that go through PROXY_URL are resolved by the proxy (socks5h), not by this machine's DNS.
+  if (config.sitesProxy && proxyFor(raw) === config.sitesProxy) return;
   const addrs = await lookup(h, { all: true }).catch(() => []);
   if (addrs.some((a) => privateIp(a.address))) throw new JobError("BAD_URL", "This link points to a private address.");
 }
@@ -307,7 +309,7 @@ if (!CLERK_URL || !TOKEN) {
   console.error("Set CLERK_URL and NODE_TOKEN.");
   process.exit(2);
 }
-log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"} local-stt=${localStt ? "on" : "off"}`);
+log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"} site-proxy=${config.sitesProxy ? config.proxySites.join("+") || "none" : "none"} local-stt=${localStt ? "on" : "off"}`);
 localStt?.start();
 await updateYtdlp();
 setInterval(updateYtdlp, 24 * 3600 * 1000);

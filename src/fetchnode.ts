@@ -59,8 +59,8 @@ const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
 // ---------- safety ----------
 const SUPPORTED = [
   "instagram.com", "youtube.com", "youtu.be", "tiktok.com", "x.com", "twitter.com", "facebook.com", "fb.watch",
-  "threads.net", "threads.com", "vimeo.com", "reddit.com", "redd.it", "linkedin.com", "snapchat.com", "pinterest.com",
-  "pin.it", "twitch.tv", "dailymotion.com", "soundcloud.com", "podcasts.apple.com", "open.spotify.com", "loom.com",
+  "vimeo.com", "reddit.com", "redd.it", "linkedin.com", "snapchat.com", "pinterest.com",
+  "pin.it", "twitch.tv", "dailymotion.com", "soundcloud.com", "podcasts.apple.com", "loom.com",
   "rumble.com", "bilibili.com", "ted.com", "streamable.com", "kick.com", "bsky.app",
 ];
 
@@ -88,7 +88,7 @@ function classify(err: unknown): JobError {
   if (err instanceof JobError) return err;
   if (/sign in to confirm|not a bot|rate.?limit|429|too many requests/i.test(msg)) return new JobError("LOGIN_REQUIRED", "The platform blocked this request. Try again later.", true);
   if (/login|log in|cookies|private|only available for registered|requires authentication|empty media response/i.test(msg)) return new JobError("LOGIN_REQUIRED", "This post is private or needs a login.");
-  if (/unsupported url/i.test(msg)) return new JobError("UNSUPPORTED", "That link is not a video this service can read.");
+  if (/unsupported url|no suitable extractor/i.test(msg)) return new JobError("UNSUPPORTED", "That link is not a video this service can read.");
   if (/404|not found|unavailable|removed|does not exist|no video formats|no media found|deleted/i.test(msg)) return new JobError("NOT_FOUND", "The video was not found. It may be deleted or private.");
   if (/timed out|timeout|ETIMEDOUT|ECONNRESET/i.test(msg)) return new JobError("TIMEOUT", "The platform did not respond in time.", true);
   return new JobError("FETCH_FAILED", scrub(msg.split("\n").slice(-2).join(" ")).slice(0, 400), true);

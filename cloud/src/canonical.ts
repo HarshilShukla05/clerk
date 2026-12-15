@@ -89,9 +89,9 @@ export async function sha256Hex(s: string): Promise<string> {
  */
 export const SUPPORTED_SITES = [
   "instagram.com", "youtube.com", "youtu.be", "tiktok.com", "x.com", "twitter.com",
-  "facebook.com", "fb.watch", "threads.net", "threads.com", "vimeo.com", "reddit.com", "redd.it",
+  "facebook.com", "fb.watch", "vimeo.com", "reddit.com", "redd.it",
   "linkedin.com", "snapchat.com", "pinterest.com", "pin.it", "twitch.tv", "dailymotion.com",
-  "soundcloud.com", "podcasts.apple.com", "open.spotify.com", "loom.com", "rumble.com",
+  "soundcloud.com", "podcasts.apple.com", "loom.com", "rumble.com",
   "bilibili.com", "ted.com", "streamable.com", "kick.com", "bsky.app",
 ];
 

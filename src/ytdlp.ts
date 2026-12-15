@@ -11,11 +11,13 @@ export type RawInfo = Record<string, any>;
  * Only the extractors of the supported sites. This turns off the "generic" extractor, so a
  * post that links to another address (for example a router on the node's home network)
  * cannot make yt-dlp fetch it. Override with YTDLP_EXTRACTORS (comma-separated, regexes allowed).
+ * yt-dlp matches these against LOWERCASE extractor names (e.g. "apple:podcasts").
+ * scripts/check_extractors.py checks that every supported site has a matching extractor.
  */
 export const EXTRACTORS =
   process.env.YTDLP_EXTRACTORS ||
-  "instagram.*,youtube.*,tiktok.*,twitter.*,facebook.*,threads.*,vimeo.*,reddit.*,linkedin.*,snapchat.*,pinterest.*," +
-    "twitch.*,dailymotion.*,soundcloud.*,applepodcasts.*,spotify.*,loom.*,rumble.*,bilibili.*,ted.*,streamable.*,kick.*,bluesky.*";
+  "instagram.*,youtube.*,tiktok.*,twitter.*,facebook.*,vimeo.*,reddit.*,linkedin.*,snapchat.*,pinterest.*," +
+    "twitch.*,dailymotion.*,soundcloud.*,apple:podcasts,loom.*,rumble.*,bilibili.*,ted.*,streamable.*,kick:.*,bluesky.*";
 
 /** Largest audio download, in bytes (yt-dlp --max-filesize). */
 const MAX_DOWNLOAD = process.env.YTDLP_MAX_FILESIZE || "600M";

@@ -2,12 +2,13 @@ import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import type { User } from "./db";
 import type { Plan } from "./plans";
 import { PLANS } from "./plans";
+import { KID_SVG } from "./art";
 
 export const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const CSS = `
-:root{--bg:#fbfaf7;--fg:#1d1d1b;--mute:#6b6a65;--line:#e4e1da;--acc:#2f5d50;--card:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mute:#a19f98;--line:#2e2d2a;--acc:#8cc4b2;--card:#1e1e1c}}
+:root{--bg:#faf7f2;--fg:#16141f;--mute:#6b6878;--line:#e6e1d8;--acc:#3355ff;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mute:#a19f98;--line:#2e2d2a;--acc:#8fa2ff;--card:#1e1e1c}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:720px;margin:0 auto;padding:48px 20px 80px}h1{font-size:2rem;line-height:1.2;margin:0 0 .4em;letter-spacing:-.01em}
 h2{font-size:1.15rem;margin:2.2em 0 .6em}p,li{color:var(--fg)}.mute{color:var(--mute)}a{color:var(--acc)}
@@ -46,80 +47,54 @@ async function copyJsHash(): Promise<string> {
 }
 
 const LANDING_CSS = `
-:root{--ink:#0b0b10;--ink2:#14141c;--txt:#f4f2ee;--dim:#a3a1ad;--line:#262633;--hot:#ff5a36;--vio:#8b5cf6;--lime:#c6f432}
-*{box-sizing:border-box}html,body{margin:0;background:var(--ink);color:var(--txt);font:17px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+:root{--bg:#faf7f2;--ink:#16141f;--mute:#6b6878;--line:#e6e1d8;--blue:#3355ff;--lime:#d4f74a;--card:#fff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit}
-.wrap{position:relative;min-height:100vh;overflow:hidden;display:flex;flex-direction:column}
-.glow{position:absolute;inset:-30% -10% auto;height:90vh;background:radial-gradient(40% 50% at 25% 40%,rgba(255,90,54,.28),transparent 70%),radial-gradient(35% 45% at 75% 30%,rgba(139,92,246,.30),transparent 70%);filter:blur(20px);pointer-events:none}
-nav{position:relative;display:flex;justify-content:space-between;align-items:center;max-width:1160px;width:100%;margin:0 auto;padding:22px 24px}
-.logo{font-weight:800;font-size:20px;letter-spacing:-.03em;text-decoration:none;display:flex;gap:8px;align-items:center}
-.logo i{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--hot),var(--vio));display:inline-block;transform:rotate(-8deg)}
-nav .links{display:flex;gap:20px;font-size:15px;color:var(--dim)}nav .links a{text-decoration:none}nav .links a:hover{color:var(--txt)}
-.hero{position:relative;flex:1;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;max-width:1160px;width:100%;margin:0 auto;padding:24px 24px 56px}
-.kicker{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--lime);border:1px solid #2c3313;background:rgba(198,244,50,.06);padding:6px 12px;border-radius:99px}
-h1{font-size:clamp(40px,5.4vw,68px);line-height:.98;letter-spacing:-.045em;margin:18px 0 18px;font-weight:850}
-h1 em{font-style:normal;background:linear-gradient(100deg,var(--hot),#ff8a3d 40%,var(--vio));-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{font-size:clamp(17px,1.6vw,20px);color:var(--dim);max-width:34em;margin:0 0 26px}.sub b{color:var(--txt);font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 30px}.chips span{font-size:13px;color:var(--txt);background:var(--ink2);border:1px solid var(--line);padding:5px 11px;border-radius:99px}
-.cta{background:var(--ink2);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;max-width:520px}
-.cta code{flex:1;font:15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.btn{border:0;cursor:pointer;font:inherit;font-weight:700;font-size:15px;padding:11px 18px;border-radius:11px;background:var(--txt);color:var(--ink);white-space:nowrap;transition:transform .15s}
-.btn:hover{transform:translateY(-1px)}.btn.done{background:var(--lime)}
-.steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:14px;color:var(--dim)}.steps b{color:var(--txt)}
-.steps li::before{content:attr(data-n);display:inline-grid;place-items:center;width:20px;height:20px;margin-right:7px;border-radius:99px;background:var(--line);color:var(--txt);font-size:12px;font-weight:700}
-.alt{margin-top:14px;font-size:13px;color:var(--dim)}.alt code{font:12.5px ui-monospace,Menlo,monospace;color:var(--txt);background:var(--ink2);border:1px solid var(--line);padding:2px 7px;border-radius:6px}
-.free{margin-top:22px;font-size:14px;color:var(--dim)}.free b{color:var(--txt)}
-/* chat demo */
-.phone{position:relative;background:linear-gradient(180deg,#17171f,#101016);border:1px solid var(--line);border-radius:28px;padding:22px 18px;box-shadow:0 40px 120px -30px rgba(139,92,246,.45),0 0 0 1px rgba(255,255,255,.02) inset;transform:rotate(1.5deg)}
-.bar{display:flex;gap:6px;margin:0 4px 18px}.bar i{width:9px;height:9px;border-radius:99px;background:#2c2c38}
-.msg{max-width:88%;padding:12px 15px;border-radius:18px;font-size:15px;line-height:1.45;margin:0 0 12px;opacity:0;animation:pop .5s cubic-bezier(.2,.8,.2,1) forwards}
-.me{margin-left:auto;background:linear-gradient(135deg,var(--hot),#ff7a3d);color:#fff;border-bottom-right-radius:6px;animation-delay:.3s}
-.me u{text-decoration:none;opacity:.9;font-size:13.5px;display:block;margin-top:3px;word-break:break-all}
-.tool{display:flex;gap:9px;align-items:center;font-size:13px;color:var(--dim);margin:0 0 12px;opacity:0;animation:pop .4s forwards 1.2s}
-.tool i{width:14px;height:14px;border-radius:99px;border:2px solid var(--lime);border-right-color:transparent;animation:spin .8s linear 1.2s 3}
-.tool b{color:var(--lime);font-weight:600}
-.ai{background:var(--ink2);border:1px solid var(--line);border-bottom-left-radius:6px;animation-delay:2.9s}
-.ai q{display:block;quotes:none;color:var(--dim);font-size:14px;border-left:2px solid var(--vio);padding-left:10px;margin:8px 0}
-.ai ul{margin:6px 0 0;padding-left:18px}.ai li{margin:2px 0}
-.cursor{display:inline-block;width:8px;height:16px;background:var(--txt);vertical-align:-3px;margin-left:2px;animation:blink 1s steps(1) infinite}
-.tag{position:absolute;right:-12px;top:-14px;background:var(--lime);color:#111;font-weight:800;font-size:13px;padding:7px 12px;border-radius:12px;transform:rotate(6deg);box-shadow:0 10px 30px -10px rgba(198,244,50,.6)}
-footer{position:relative;max-width:1160px;width:100%;margin:0 auto;padding:18px 24px 28px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--dim)}footer a{text-decoration:none;margin-left:16px}footer a:hover{color:var(--txt)}
-@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-@keyframes spin{to{transform:rotate(360deg)}}@keyframes blink{50%{opacity:0}}
-@media (max-width:900px){.hero{grid-template-columns:1fr;gap:40px;padding-top:8px}.phone{transform:none}nav .links a.hide{display:none}}
-@media (prefers-reduced-motion:reduce){.msg,.tool{animation:none;opacity:1}.tool i,.cursor{animation:none}}
+.page{min-height:100vh;display:flex;flex-direction:column;max-width:1120px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.02em;text-decoration:none}
+.logo i{width:24px;height:24px;border-radius:8px;background:var(--lime);border:2.5px solid var(--ink);display:inline-grid;place-items:center;font-style:normal;font-size:13px;line-height:1}
+nav a.in{font-size:15px;font-weight:600;text-decoration:none;padding:8px 14px;border-radius:10px;border:2px solid var(--ink);background:var(--card)}
+nav a.in:hover{background:var(--lime)}
+.hero{flex:1;display:grid;grid-template-columns:1fr minmax(300px,460px);gap:48px;align-items:center;padding:24px 0 48px}
+h1{font-size:clamp(42px,6vw,72px);line-height:1;letter-spacing:-.045em;font-weight:850;margin:0 0 20px}
+mark{background:linear-gradient(transparent 58%,var(--lime) 58%,var(--lime) 92%,transparent 92%);color:inherit;padding:0 .06em}
+.sub{font-size:clamp(17px,1.5vw,19px);color:var(--mute);max-width:31em;margin:0 0 28px}.sub b{color:var(--ink);font-weight:650}
+.cta{display:flex;align-items:center;gap:8px;max-width:500px;background:var(--card);border:2.5px solid var(--ink);border-radius:14px;padding:6px 6px 6px 14px;box-shadow:4px 4px 0 var(--ink)}
+.cta code{flex:1;font:15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{border:0;cursor:pointer;font:inherit;font-weight:700;font-size:15px;padding:10px 16px;border-radius:9px;background:var(--blue);color:#fff;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}.btn.done{background:var(--ink)}
+.steps{margin:18px 0 0;font-size:14.5px;color:var(--mute)}.steps b{color:var(--ink);font-weight:650}
+.fine{margin-top:26px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 18px}.fine b{color:var(--ink)}
+.alt{margin-top:10px;font-size:13px;color:var(--mute)}.alt code{font:12.5px ui-monospace,Menlo,monospace;color:var(--ink);background:#efeae1;padding:2px 6px;border-radius:6px}
+.art{display:grid;place-items:center}.kid{width:100%;max-width:460px;height:auto}
+@media (prefers-reduced-motion:no-preference){.kid{animation:bob 5s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:18px 0 26px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+footer a{text-decoration:none;margin-left:16px}footer a:hover{color:var(--ink)}
+@media (max-width:860px){.hero{grid-template-columns:1fr;gap:8px;padding-top:0}.art{order:-1}.kid{max-width:300px}}
 `;
 
 export async function landing(base: string, signedIn: boolean): Promise<Response> {
   const mcp = `${base}/mcp`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clerk: your AI can't watch reels. Now it can read them.</title>
-<meta name="description" content="Paste any reel, Short, TikTok or YouTube link into Claude. Clerk drops the transcript into the chat. Free to start.">
-<meta property="og:title" content="Clerk: paste a reel, your AI reads it"><meta property="og:description" content="Transcripts of any reel, Short, TikTok or YouTube video, right inside Claude. Free to start.">
-<meta property="og:url" content="${esc(base)}"><meta name="theme-color" content="#0b0b10">
-<style>${LANDING_CSS}</style></head><body><div class="wrap"><div class="glow"></div>
-<nav><a class="logo" href="/"><i></i>Clerk</a><div class="links"><a class="hide" href="#how">How it works</a><a href="${signedIn ? "/account" : "/login"}">${signedIn ? "Your account" : "Sign in"}</a></div></nav>
-<section class="hero">
+<title>Clerk: paste a reel, your AI reads it</title>
+<meta name="description" content="Paste any reel, Short, TikTok or YouTube link into Claude. Clerk puts the transcript in the chat.">
+<meta property="og:title" content="Clerk: paste a reel, your AI reads it"><meta property="og:description" content="Transcripts of any reel, Short, TikTok or YouTube video, right inside Claude.">
+<meta property="og:url" content="${esc(base)}"><meta name="theme-color" content="#faf7f2">
+<style>${LANDING_CSS}</style></head><body><div class="page">
+<nav><a class="logo" href="/"><i>c</i>clerk</a><a class="in" href="${signedIn ? "/account" : "/login"}">${signedIn ? "Account" : "Sign in"}</a></nav>
+<main class="hero">
 <div>
-<span class="kicker">● Live for Claude · Free to start</span>
-<h1>Your AI can't watch reels.<br><em>Now it can read them.</em></h1>
-<p class="sub">Paste any <b>reel, Short, TikTok or YouTube</b> link into Claude. Clerk drops the full transcript into the chat in seconds, so you can summarize it, quote it, fact-check it or turn it into your next post.</p>
-<div class="chips"><span>Instagram</span><span>YouTube</span><span>TikTok</span><span>X</span><span>LinkedIn</span><span>Facebook</span><span>Podcasts</span><span>+20 more</span></div>
-<div class="cta" id="how"><code>${esc(mcp)}</code><button class="btn" data-copy="${esc(mcp)}">Copy URL</button></div>
-<ol class="steps"><li data-n="1">Claude → <b>Settings → Connectors</b></li><li data-n="2"><b>Add custom connector</b>, paste</li><li data-n="3"><b>Connect</b> with Google</li></ol>
+<h1>Paste a reel.<br>Your AI <mark>reads it.</mark></h1>
+<p class="sub">Clerk is a connector for Claude. Share any <b>Instagram reel, YouTube video, TikTok or podcast</b> link, and the transcript lands in your chat in seconds.</p>
+<div class="cta"><code>${esc(mcp)}</code><button class="btn" data-copy="${esc(mcp)}">Copy</button></div>
+<p class="steps">In Claude: <b>Settings → Connectors → Add custom connector</b>, paste the URL, then <b>Connect</b> with Google.</p>
 <p class="alt">Claude Code: <code>claude mcp add --transport http clerk ${esc(mcp)}</code></p>
-<p class="free"><b>${PLANS.free.monthlyTranscripts} free transcripts a month.</b> No card. Popular reels come back instantly.</p>
+<p class="fine"><span><b>Free:</b> ${PLANS.free.monthlyTranscripts} transcripts a month</span><span><b>Pro:</b> coming soon</span><span>Public posts only</span></p>
 </div>
-<div class="phone" aria-label="Example chat">
-<span class="tag">⚡ ~10 s</span>
-<div class="bar"><i></i><i></i><i></i></div>
-<div class="msg me">What are the 3 tips in this reel? Make it a LinkedIn post.<u>instagram.com/reel/C9xQ…</u></div>
-<div class="tool"><i></i><span><b>Clerk</b> · getting the transcript…</span></div>
-<div class="msg ai">Here is what she says:<q>“Tip one: write the hook last. Tip two: one idea per slide. Tip three: post when your audience is commuting…”</q>
-<b>Draft post</b><ul><li>Write the hook last ✍️</li><li>One idea per slide</li><li>Post at commute time 🚆</li></ul><span class="cursor"></span></div>
-</div>
-</section>
-<footer><span>Public posts only. Transcripts are cached and shared, so a popular reel is instant.</span><span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/status">Status</a></span></footer>
+<div class="art">${KID_SVG}</div>
+</main>
+<footer><span>Works with Instagram, YouTube, TikTok, X, LinkedIn, Facebook, podcasts and 20+ more.</span><span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/status">Status</a></span></footer>
 </div><script>${COPY_JS}</script></body></html>`;
   const h = new Headers({
     "Content-Type": "text/html; charset=utf-8",

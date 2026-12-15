@@ -66,7 +66,16 @@ All characters come from **Open Peeps** by Pablo Stanley (CC0: free for commerci
 6. **Pricing, "Free. Or freer.":** Free (25 a month, up to 10 min) · Pro (coming soon) · Your machine (via discomp, early access).
 7. **FAQ**, then the closing line "Stop rewatching. Start pasting." with the whole cast and a big outline wordmark.
 
-Motion respects `prefers-reduced-motion`. Layout breakpoints are 980px and 560px. Tested at 1440px and 375px.
+Motion respects `prefers-reduced-motion`.
+
+**Responsive rules.** Sizes come from the container, not fixed pixels:
+- The hero text column, each comic panel, each poster and the hero frames are CSS containers (`container-type:inline-size`). Their type and spacing use `cqw` with `clamp()`. Example: the H1 is `clamp(30px,13.7cqw,100px)` of its own column, so it never gets wider than the column.
+- Grids use `minmax(0,1fr)`, so long content like the MCP URL can't push a card off screen.
+- The closing character row is a flex row that shrinks to fit.
+- `.wrap` grows to 1400px on big screens.
+- Layout breakpoints: 980px (one column) and 560px (phone).
+
+Checked with an overflow and overlap audit at 320, 375, 768, 844×390 (landscape), 1024, 1440 and 1920px: no sideways scroll, no clipped headings.
 
 ## Notes for putting it live
 

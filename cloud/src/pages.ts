@@ -1,6 +1,8 @@
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import type { User } from "./db";
 import type { Plan } from "./plans";
+import type { ApiKeyRow } from "./apikeys";
+import { MAX_KEYS } from "./apikeys";
 import { PLANS } from "./plans";
 
 export const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -48,7 +50,19 @@ ${d.redirectIsLoopback ? "<p><b>This sends access to an app on your computer.</b
   );
 }
 
-export function accountPage(base: string, user: User, plan: Plan, used: number, opts: { billingReady: boolean; flash?: string }): Response {
+export function accountPage(base: string, user: User, plan: Plan, used: number, opts: { billingReady: boolean; flash?: string; keys?: ApiKeyRow[] }): Response {
+  const day = (t: number | null) => (t ? new Date(t * 1000).toISOString().slice(0, 10) : "never");
+  const keys = opts.keys ?? [];
+  const keyRows = keys
+    .map(
+      (k) => `<tr><td>${esc(k.name)}</td><td><code>${esc(k.prefix)}…</code></td><td class="mute">${day(k.created_at)}</td><td class="mute">${day(k.last_used_at)}</td>
+<td><form method="post" action="/account/keys"><input type="hidden" name="op" value="revoke"><input type="hidden" name="id" value="${esc(k.id)}"><button class="btn ghost">Delete</button></form></td></tr>`,
+    )
+    .join("");
+  const keysHtml = `<h2 id="keys">API keys</h2>
+<p class="mute">For the iPhone Shortcut or your own scripts: <code>POST ${esc(base)}/api/transcript</code> with <code>Authorization: Bearer clk_…</code>. See <a href="/app/ios">iPhone setup</a>.</p>
+${keys.length ? `<table><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr>${keyRows}</table>` : `<p class="mute">No keys yet.</p>`}
+${keys.length < MAX_KEYS ? `<form method="post" action="/account/keys" class="row" style="margin-top:10px"><input type="hidden" name="op" value="create"><input name="name" maxlength="40" placeholder="Name, e.g. iPhone" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px"><button class="btn">Create key</button></form>` : `<p class="mute">You have ${MAX_KEYS} keys, the most allowed. Delete one to create another.</p>`}`;
   const pct = Math.min(100, Math.round((used / plan.monthlyTranscripts) * 100));
   const upgrade =
     plan.id === "free"
@@ -64,6 +78,9 @@ export function accountPage(base: string, user: User, plan: Plan, used: number, 
 <p class="mute">Videos up to ${Math.round(plan.maxDurationSec / 60)} min. The count resets on the 1st (UTC).</p></div>
 ${upgrade}
 <h2>Connect</h2><p>Connector URL: <span class="url">${esc(base)}/mcp</span>. See <a href="/">setup steps</a>.</p>
+<h2>Share to clipboard</h2><p>Share a reel from any app and get the transcript on your clipboard: <a class="btn ghost" href="/app">Open the Clerk app</a></p>
+<p class="mute">Android: install it from Chrome and it appears in the share sheet. iPhone: use the <a href="/app/ios">Clerk Shortcut</a>.</p>
+${keysHtml}
 <form method="post" action="/logout"><button class="btn ghost">Sign out</button></form>`,
   );
 }
@@ -79,4 +96,18 @@ export function legal(kind: "privacy" | "terms"): Response {
 <p>Transcripts of public videos are cached and may be served to other users who send the same link. We do not sell data. Payments are handled by our payment provider. To delete your account, email us from your Google address.</p>`
       : `<h1>Terms</h1><p>Use Clerk only for content you have the right to access and process. You are responsible for how you use transcripts. The service is provided as is, without warranty. We may limit or end access for abuse.</p>`;
   return page(kind === "privacy" ? "Privacy" : "Terms", `${nav(false)}${body}`);
+}
+
+/** Shown once, right after a key is created. */
+export function newKeyPage(key: string): Response {
+  return page(
+    "Your new Clerk key",
+    `${nav(true)}<h1>Your new API key</h1>
+<div class="card"><p><b>Copy it now.</b> Clerk stores only a fingerprint of it, so this page is the only time you can see it.</p>
+<p><input readonly value="${esc(key)}" style="width:100%;font:15px ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:8px" aria-label="API key"></p>
+<p class="mute">Anyone with this key can use your monthly transcripts. Keep it in your Shortcut only.</p></div>
+<p><a class="btn" href="/app/ios">Set up the iPhone Shortcut</a> <a class="btn ghost" href="/account#keys">Back to your account</a></p>`,
+    200,
+    { "Cache-Control": "no-store" },
+  );
 }

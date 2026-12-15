@@ -20,7 +20,7 @@ export function extractUrl(input: unknown): string | null {
 const STATUS: Record<string, number> = {
   BAD_URL: 400, UNSUPPORTED: 400, NOT_SIGNED_IN: 401, QUOTA: 429, RATE_LIMITED: 429, TOO_LONG: 413,
   LOGIN_REQUIRED: 422, NOT_FOUND: 404, NO_SPEECH: 422, NO_NODES: 503, BUSY: 503, STT_UNAVAILABLE: 503,
-  TIMEOUT: 504, FETCH_FAILED: 502, STT_FAILED: 502, INTERNAL: 500,
+  TIMEOUT: 504, FETCH_FAILED: 502, STT_FAILED: 502, DISPATCH_INTERRUPTED: 503, INTERNAL: 500,
 };
 
 /** The caller's user id: an API key (Bearer clk_…), or the website session for Clerk's own app. */

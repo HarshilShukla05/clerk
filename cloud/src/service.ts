@@ -27,6 +27,25 @@ export function cloudSttAvailable(env: Env): boolean {
   return !!env.STORE && !!env.AI && env.CLOUD_STT !== "0";
 }
 
+// A reset can break an in-flight RPC. Only repeat the fetch, before any
+// usage or cache writes. A fresh job id isolates late results and R2 parts.
+async function dispatch(env: Env, job: FetchJob) {
+  const id = env.DISPATCHER.idFromName("global");
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await env.DISPATCHER.get(id).dispatch(job);
+    } catch (error) {
+      const failure = error as { overloaded?: boolean; retryable?: boolean; message?: string };
+      if (failure?.overloaded) throw new ClerkError("BUSY", "Clerk is busy. Try again in a minute.");
+      if (!failure?.retryable && !failure?.message?.includes("Durable Object reset because its code was updated")) throw error;
+      if (attempt > 0) throw new ClerkError("DISPATCH_INTERRUPTED", "Clerk lost its connection. Try again in a minute. Your quota hasn’t changed.");
+      console.warn("Dispatcher connection interrupted, retrying once");
+      await new Promise(resolve => setTimeout(resolve, 1500 + Math.random() * 500));
+      job = { ...job, id: crypto.randomUUID() };
+    }
+  }
+}
+
 /**
  * The one entry point for a transcript: checks the link, the user's plan and
  * the shared cache, then runs a fetch job and speech-to-text when needed.
@@ -99,8 +118,7 @@ export async function getTranscript(
       mergeKey: `${key}|${acct.plan.maxDurationSec}`,
       cloudStt: cloudSttAvailable(env),
     };
-    const stub = env.DISPATCHER.get(env.DISPATCHER.idFromName("global"));
-    const out = await stub.dispatch(job);
+    const out = await dispatch(env, job);
     nodeId = out.nodeId;
     if (!out.ok) {
       if (out.code === "TOO_LONG" && out.duration) {

@@ -77,3 +77,52 @@ it("reviews and removes only verified blank bodies, preserving evidence and good
   }
   expect(db.prepare("SELECT COUNT(*) n FROM requests").get().n).toBe(1);
 });
+
+it("retries a broken dispatcher once on a new stub and charges only the successful result", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    const first = vi.fn().mockRejectedValue(new Error("Durable Object reset because its code was updated."));
+    env.DISPATCHER.get = vi.fn().mockReturnValueOnce({ dispatch: first }).mockReturnValue({ dispatch });
+    dispatch.mockResolvedValue(outcome("नमस्ते"));
+    const pending = getTranscript(env, ctx, "me", url, { lang: "hi" });
+    await vi.waitFor(() => expect(first).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(2100);
+    const { transcript } = await pending;
+    await Promise.all(tasks);
+    expect(transcript.text).toBe("नमस्ते");
+    expect(dispatch).toHaveBeenCalledOnce();
+    const original = first.mock.calls[0][0];
+    expect(dispatch.mock.calls[0][0]).toMatchObject({ mergeKey: original.mergeKey, lang: "hi" });
+    expect(dispatch.mock.calls[0][0].id).not.toBe(original.id);
+    expect(db.prepare("SELECT transcripts FROM usage").get().transcripts).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("never retries overload or an ordinary node failure", async () => {
+  dispatch.mockRejectedValueOnce({ retryable: true, overloaded: true })
+    .mockResolvedValueOnce({ ok: false, code: "STT_FAILED", message: "Transcription error" });
+  await expect(getTranscript(env, ctx, "me", url)).rejects.toMatchObject({ code: "BUSY" });
+  await expect(getTranscript(env, ctx, "me", url)).rejects.toMatchObject({ code: "STT_FAILED" });
+  await Promise.all(tasks);
+  expect(dispatch).toHaveBeenCalledTimes(2);
+  expect(db.prepare("SELECT * FROM usage").all()).toHaveLength(0);
+});
+
+it("stops after one retry on repeated transport failure and logs a single failure", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    dispatch.mockRejectedValue({ retryable: true });
+    const check = expect(getTranscript(env, ctx, "me", url)).rejects.toMatchObject({ code: "DISPATCH_INTERRUPTED" });
+    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(2100);
+    await check;
+    await Promise.all(tasks);
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(db.prepare("SELECT * FROM usage").all()).toHaveLength(0);
+    expect(db.prepare("SELECT error_code FROM requests").all()).toEqual([{ error_code: "DISPATCH_INTERRUPTED" }]);
+  } finally {
+    vi.useRealTimers();
+  }
+});

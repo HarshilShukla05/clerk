@@ -1,23 +1,22 @@
-/**
- * Clerk is free. The limits come from the hardware: one consumer GPU (GTX 1650, 4 GB) that
- * transcribes about 8 one-minute reels a minute (docs/gpu-loadtest-trinity.md).
- * Videos that are already cached cost nothing, so they do not count.
- */
 export interface Plan {
-  id: "free";
+  id: "free" | "pro";
   name: string;
-  /** New (not cached) videos per person per UTC day. */
-  dailyTranscripts: number;
+  monthlyTranscripts: number;
   maxDurationSec: number;
+  priceLabel: string;
 }
 
-export const FREE: Plan = { id: "free", name: "Free", dailyTranscripts: 30, maxDurationSec: 15 * 60 };
+/** Change limits here. Prices are set in the payment provider; priceLabel is only display text. */
+export const PLANS: Record<Plan["id"], Plan> = {
+  free: { id: "free", name: "Free", monthlyTranscripts: 25, maxDurationSec: 10 * 60, priceLabel: "$0" },
+  pro: { id: "pro", name: "Pro", monthlyTranscripts: 1000, maxDurationSec: 3 * 60 * 60, priceLabel: "$5 / month" },
+};
 
-export function planFor(_plan?: string | null, _planUntil?: number | null): Plan {
-  return FREE;
+export function planFor(plan: string | null | undefined, planUntil?: number | null): Plan {
+  if (plan === "pro" && (!planUntil || planUntil * 1000 > Date.now())) return PLANS.pro;
+  return PLANS.free;
 }
 
-/** The usage period: one UTC day. */
 export function currentPeriod(d = new Date()): string {
-  return d.toISOString().slice(0, 10); // YYYY-MM-DD, UTC
+  return d.toISOString().slice(0, 7); // YYYY-MM, UTC
 }

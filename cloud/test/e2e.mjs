@@ -71,7 +71,7 @@ const call = async (name, args) => {
 };
 
 let r = await call("account_status", {});
-assert(!r.isError && r.text.includes(`${WHO}@example.com`) && /free/i.test(r.text) && r.text.includes("new videos"), "account_status shows the Google account and the free daily limit");
+assert(!r.isError && r.text.includes(`${WHO}@example.com`) && r.text.includes("Free"), "account_status shows the Google account and plan");
 
 r = await call("get_transcript", { url: "https://example.com/video.mp4" });
 assert(r.isError && r.text.includes("UNSUPPORTED"), "unsupported site is refused");

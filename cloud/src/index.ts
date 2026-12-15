@@ -5,6 +5,7 @@ import { exchangeGoogleCode, googleAuthorizeUrl, newVerifier } from "./google";
 import { handleMcp } from "./mcp";
 import { accountPage, consentPage, landing, legal, message, page, esc } from "./pages";
 import { clearSessionCookie, readCookie, sessionCookie, sessionUserId, sign, verify } from "./session";
+import { billingCheckout, billingWebhook, billingReady } from "./billing";
 import { adminDashboard } from "./admin";
 import { cleanup, guard, recordEvent } from "./guard";
 
@@ -143,8 +144,19 @@ const defaultHandler = {
           const user = uid ? await getUser(env, uid) : null;
           if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
           const a = await accountSummary(env, user);
-          return accountPage(B, user, a.plan, a.used);
+          const flash = url.searchParams.get("upgraded") ? "Thanks! Your plan updates as soon as the payment is confirmed." : undefined;
+          return accountPage(B, user, a.plan, a.used, { billingReady: billingReady(env), flash });
         }
+
+        // ---- Billing ----
+        case "POST /billing/checkout": {
+          const uid = await sessionUserId(env, req);
+          const user = uid ? await getUser(env, uid) : null;
+          if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
+          return billingCheckout(env, user, B);
+        }
+        case "POST /billing/webhook":
+          return billingWebhook(req, env);
 
         // ---- Fetch nodes ----
         case "GET /node/connect": {

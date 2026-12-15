@@ -11,7 +11,8 @@
   },
   "vars": {
     "PUBLIC_URL": "http://127.0.0.1:8787",
-    "ADMIN_EMAILS": "alice@example.com"
+    "ADMIN_EMAILS": "alice@example.com",
+    "DODO_ENV": "test_mode"
   },
   "kv_namespaces": [
     {

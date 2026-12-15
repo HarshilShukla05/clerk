@@ -1,7 +1,7 @@
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import type { User } from "./db";
 import type { Plan } from "./plans";
-import { FREE } from "./plans";
+import { PLANS } from "./plans";
 
 export const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -94,21 +94,21 @@ export async function landing(base: string, signedIn: boolean): Promise<Response
   const mcp = `${base}/mcp`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Clerk: your AI can't watch reels. Now it can read them.</title>
-<meta name="description" content="Paste any reel, Short, TikTok or YouTube link into Claude. Clerk drops the transcript into the chat. Free.">
-<meta property="og:title" content="Clerk: paste a reel, your AI reads it"><meta property="og:description" content="Transcripts of any reel, Short, TikTok or YouTube video, right inside Claude. Free.">
+<meta name="description" content="Paste any reel, Short, TikTok or YouTube link into Claude. Clerk drops the transcript into the chat. Free to start.">
+<meta property="og:title" content="Clerk: paste a reel, your AI reads it"><meta property="og:description" content="Transcripts of any reel, Short, TikTok or YouTube video, right inside Claude. Free to start.">
 <meta property="og:url" content="${esc(base)}"><meta name="theme-color" content="#0b0b10">
 <style>${LANDING_CSS}</style></head><body><div class="wrap"><div class="glow"></div>
 <nav><a class="logo" href="/"><i></i>Clerk</a><div class="links"><a class="hide" href="#how">How it works</a><a href="${signedIn ? "/account" : "/login"}">${signedIn ? "Your account" : "Sign in"}</a></div></nav>
 <section class="hero">
 <div>
-<span class="kicker">● Live for Claude · Free</span>
+<span class="kicker">● Live for Claude · Free to start</span>
 <h1>Your AI can't watch reels.<br><em>Now it can read them.</em></h1>
 <p class="sub">Paste any <b>reel, Short, TikTok or YouTube</b> link into Claude. Clerk drops the full transcript into the chat in seconds, so you can summarize it, quote it, fact-check it or turn it into your next post.</p>
 <div class="chips"><span>Instagram</span><span>YouTube</span><span>TikTok</span><span>X</span><span>LinkedIn</span><span>Facebook</span><span>Podcasts</span><span>+20 more</span></div>
 <div class="cta" id="how"><code>${esc(mcp)}</code><button class="btn" data-copy="${esc(mcp)}">Copy URL</button></div>
 <ol class="steps"><li data-n="1">Claude → <b>Settings → Connectors</b></li><li data-n="2"><b>Add custom connector</b>, paste</li><li data-n="3"><b>Connect</b> with Google</li></ol>
 <p class="alt">Claude Code: <code>claude mcp add --transport http clerk ${esc(mcp)}</code></p>
-<p class="free"><b>Free.</b> ${FREE.dailyTranscripts} new videos a day per person, up to ${FREE.maxDurationSec / 60} min each. Videos someone already asked for come back instantly and do not count.</p>
+<p class="free"><b>${PLANS.free.monthlyTranscripts} free transcripts a month.</b> No card. Popular reels come back instantly.</p>
 </div>
 <div class="phone" aria-label="Example chat">
 <span class="tag">⚡ ~10 s</span>
@@ -145,14 +145,21 @@ ${d.redirectIsLoopback ? "<p><b>This sends access to an app on your computer.</b
   );
 }
 
-export function accountPage(base: string, user: User, plan: Plan, used: number): Response {
-  const pct = Math.min(100, Math.round((used / plan.dailyTranscripts) * 100));
+export function accountPage(base: string, user: User, plan: Plan, used: number, opts: { billingReady: boolean; flash?: string }): Response {
+  const pct = Math.min(100, Math.round((used / plan.monthlyTranscripts) * 100));
+  const upgrade =
+    plan.id === "free"
+      ? opts.billingReady
+        ? `<form method="post" action="/billing/checkout"><button class="btn">Upgrade to Pro · ${esc(PLANS.pro.priceLabel)}</button></form>`
+        : `<p class="mute">Pro plan coming soon.</p>`
+      : `<p>Pro plan${user.plan_until ? ` until ${new Date(user.plan_until * 1000).toISOString().slice(0, 10)}` : ""}.</p>`;
   return page(
     "Your Clerk account",
-    `${nav(true)}<h1>Your account</h1>
-<div class="card"><div class="row" style="justify-content:space-between"><span>${esc(user.email)}</span><b>Free</b></div>
-<p>${used} of ${plan.dailyTranscripts} new videos used today</p><div class="bar"><i style="width:${pct}%"></i></div>
-<p class="mute">Videos up to ${Math.round(plan.maxDurationSec / 60)} min. Cached videos do not count. The limit resets at 00:00 UTC.</p></div>
+    `${nav(true)}<h1>Your account</h1>${opts.flash ? `<div class="card">${esc(opts.flash)}</div>` : ""}
+<div class="card"><div class="row" style="justify-content:space-between"><span>${esc(user.email)}</span><b>${esc(plan.name)}</b></div>
+<p>${used} of ${plan.monthlyTranscripts} transcripts used this month</p><div class="bar"><i style="width:${pct}%"></i></div>
+<p class="mute">Videos up to ${Math.round(plan.maxDurationSec / 60)} min. The count resets on the 1st (UTC).</p></div>
+${upgrade}
 <h2>Connect</h2><p>Connector URL: <span class="url">${esc(base)}/mcp</span>. See <a href="/">setup steps</a>.</p>
 <form method="post" action="/logout"><button class="btn ghost">Sign out</button></form>`,
   );

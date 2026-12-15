@@ -54,7 +54,7 @@ export async function addUsage(env: Env, userId: string, audioSeconds: number) {
 export async function accountSummary(env: Env, user: User): Promise<{ plan: Plan; used: number; left: number }> {
   const plan = planFor(user.plan, user.plan_until);
   const { transcripts } = await getUsage(env, user.id);
-  return { plan, used: transcripts, left: Math.max(0, plan.dailyTranscripts - transcripts) };
+  return { plan, used: transcripts, left: Math.max(0, plan.monthlyTranscripts - transcripts) };
 }
 
 export async function logRequest(

@@ -52,7 +52,7 @@ Connector URL: `https://clerk.discomp.cloud/mcp`
 
 > I save 10+ reels and videos a week "to watch later". I watch maybe one.
 >
-> So I built Clerk: a connector that lets Claude read any Instagram reel, YouTube Short or video. Paste the link, and the transcript lands in the chat in about 10 seconds. Then you can ask Claude to summarize it, fact-check it, or turn it into notes or a post.
+> So I built Clerk: a connector that lets Claude read any Instagram reel, YouTube Short or video. Paste the link, and the transcript lands in the chat in about 15 seconds. Then you can ask Claude to summarize it, fact-check it, or turn it into notes or a post.
 >
 > What I use it for:
 > → Research: pull the key claims out of a 20-minute interview

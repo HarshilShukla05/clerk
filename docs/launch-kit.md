@@ -1,5 +1,7 @@
 # Clerk launch kit
 
+Every claim here was checked against the live service on 2026-12-15. TikTok is not available yet (blocked where the node runs), so it is left out. Facebook often asks for a login, so it is not advertised.
+
 Everything here is ready to copy. Replace `[demo.mp4]` with a 20-second screen recording (script at the end).
 Connector URL: `https://clerk.discomp.cloud/mcp`
 
@@ -18,7 +20,7 @@ Connector URL: `https://clerk.discomp.cloud/mcp`
 > Claude can read PDFs, code, spreadsheets…
 > but paste a reel and it goes 👀
 >
-> So I built Clerk. Paste any Instagram reel, YouTube Short, TikTok or video link into Claude, and the transcript drops into the chat in ~10 seconds.
+> So I built Clerk. Paste any Instagram reel, YouTube Short or X video link into Claude, and the transcript drops into the chat in about 15 seconds.
 >
 > Free: clerk.discomp.cloud
 > [demo.mp4]
@@ -33,7 +35,7 @@ Connector URL: `https://clerk.discomp.cloud/mcp`
 > • "What supplement does he recommend and is it backed by research?"
 > • "Pull every recipe step from this cooking reel"
 >
-> 3/ Works with Instagram, YouTube, TikTok, X, LinkedIn, Facebook, podcasts and 20+ more. Popular reels come back instantly because transcripts are cached.
+> 3/ Works with Instagram, YouTube, X, LinkedIn, Apple Podcasts and 14 more sites. Popular reels come back instantly because transcripts are cached.
 >
 > 4/ 25 free transcripts a month, no card. Built on Cloudflare + a GPU running Whisper.
 > clerk.discomp.cloud
@@ -50,14 +52,14 @@ Connector URL: `https://clerk.discomp.cloud/mcp`
 
 > I save 10+ reels and videos a week "to watch later". I watch maybe one.
 >
-> So I built Clerk: a connector that lets Claude read any reel, Short, TikTok or YouTube video. Paste the link, and the transcript lands in the chat in about 10 seconds. Then you can ask Claude to summarize it, fact-check it, or turn it into notes or a post.
+> So I built Clerk: a connector that lets Claude read any Instagram reel, YouTube Short or video. Paste the link, and the transcript lands in the chat in about 10 seconds. Then you can ask Claude to summarize it, fact-check it, or turn it into notes or a post.
 >
 > What I use it for:
 > → Research: pull the key claims out of a 20-minute interview
 > → Content: turn a creator's reel into talking points (with credit)
 > → Learning: cooking steps, workout routines, tool tutorials, as text
 >
-> It works with Instagram, YouTube, TikTok, X, LinkedIn, podcasts and 20+ more sites. Free to start: 25 transcripts a month.
+> It works with Instagram, YouTube, X, LinkedIn, Apple Podcasts and 14 more sites. Free: 25 transcripts a month, videos up to 10 minutes.
 >
 > Try it: clerk.discomp.cloud
 > Feedback welcome, especially the weird links that break it.
@@ -66,12 +68,12 @@ Connector URL: `https://clerk.discomp.cloud/mcp`
 
 **r/ClaudeAI** (title + body; Reddit dislikes hype, so keep it plain)
 
-> **I made a connector that lets Claude read Instagram reels / TikToks / YouTube videos**
+> **I made a connector that lets Claude read Instagram reels / YouTube videos / X videos**
 >
 > Claude can't open video links, which annoyed me every time someone sent me a reel. So I built Clerk, a remote MCP connector. You add `https://clerk.discomp.cloud/mcp` as a custom connector, sign in with Google, and then any video link you paste gets its transcript pulled into the chat.
 >
 > - Captions are used when the video has them; otherwise it runs Whisper on a GPU.
-> - ~10 s for a new reel, instant for one someone already asked for.
+> - About 15 s for a new reel, instant for one someone already asked for.
 > - Public posts only. 25 free a month.
 >
 > Happy to answer questions about how it's built (Cloudflare Workers + Durable Objects + a home GPU node). Links that fail are very useful bug reports.
@@ -82,7 +84,7 @@ Connector URL: `https://clerk.discomp.cloud/mcp`
 
 - **Name:** Clerk
 - **Tagline (60 chars):** Paste any reel or video link. Your AI reads the transcript.
-- **Description:** Clerk is a connector for Claude that turns Instagram reels, YouTube videos, TikToks, X posts and podcasts into text inside your chat. Summarize, quote, fact-check or repurpose any video without watching it. Free to start.
+- **Description:** Clerk is a connector for Claude that turns Instagram reels, YouTube videos, X videos and podcast clips into text inside your chat. Summarize, quote, fact-check or repurpose any video without watching it. Free to start.
 - **First comment:** why you built it (the "watch later" graveyard), how it works in 3 steps, and what is next (more AI apps, longer videos on Pro).
 
 ## Jokes and meme lines
@@ -114,7 +116,7 @@ Record at 1080×1920 for reels/shorts/TikTok and 1920×1080 for X/LinkedIn.
 
 ## Launch-day order
 
-1. Post the demo on your own Instagram/TikTok as a reel (the product explaining itself on the platform it reads).
+1. Post the demo on your own Instagram as a reel (the product explaining itself on the platform it reads).
 2. X launch post + thread, pin it.
 3. r/ClaudeAI and r/mcp posts (different text, not cross-posts).
 4. LinkedIn post at your audience's morning.

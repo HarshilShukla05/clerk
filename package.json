@@ -4,7 +4,8 @@
   "description": "MCP server: paste a reel or video link in chat, get the transcript. Code-mode API included.",
   "type": "module",
   "bin": {
-    "clerk": "dist/index.js"
+    "clerk": "dist/index.js",
+    "clerk-node": "dist/fetchnode.js"
   },
   "files": [
     "dist",
@@ -14,7 +15,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "start:http": "node dist/index.js --http",
-    "cli": "node dist/cli.js"
+    "cli": "node dist/cli.js",
+    "node": "node dist/fetchnode.js"
   },
   "engines": {
     "node": ">=20"

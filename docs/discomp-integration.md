@@ -1,0 +1,57 @@
+# Clerk on discomp: request and design
+
+**Priority: highest, from Harshil (2026-12-15).**
+
+Clerk (clerk.discomp.cloud) turns reel and video links into transcripts inside Claude. Free users
+share one GPU node. Users who want no monthly limit will run Clerk on their own machine through
+discomp. Clerk is the first app on discomp that comes with its own app image: a user who comes
+from Clerk gets the Clerk image; discomp itself is unchanged for everyone else.
+
+## User flow (no hassle)
+
+1. In Claude, a free user hits the monthly limit. The error says: "Run Clerk on your own computer,
+   no limit: clerk.discomp.cloud/own". The Clerk account page has the same button.
+2. **Connect discomp**: discomp's Google sign-in (same Google account), then "Allow Clerk to run
+   jobs on your machines", then back to Clerk.
+3. Only if the user has no machine: discomp's install command and browser approval. Clerk then
+   shows "Your MacBook is online".
+4. From then on the user pastes links in Claude as before. New videos run on their machine.
+   If it is asleep or offline, Clerk falls back to the shared GPU (counts toward the free limit).
+
+## How Clerk uses discomp
+
+One discomp job per new video. No long-running service is needed.
+
+1. Clerk's Worker checks the link, the user and the cache.
+2. If the user linked discomp and a machine is online, Clerk calls the consumer API: run
+   `clerk-job <url> [--lang xx] [--max-seconds N]` in the Clerk image on this user's fleet,
+   timeout 10 min.
+3. In the microVM: yt-dlp gets captions, else the audio, then faster-whisper on CPU. The job prints
+   one JSON object on stdout: meta, language, segments.
+4. Clerk reads stdout, caches the result for that user only, and returns it to Claude.
+
+Security: the VM reaches the internet only, never the owner's LAN (C5). The machine sees only
+its owner's links. Its results never enter Clerk's shared cache.
+
+## What discomp needs (in order)
+
+1. **Job API for a server-side client**: submit (image, argv, env, timeout), poll or webhook for
+   the result, stdout, stderr and exit code. Clerk calls it from a Cloudflare Worker.
+2. **App images**: a Clerk image with yt-dlp, ffmpeg, Python, faster-whisper and a Whisper model
+   inside (small int8 for CPU), so no download happens per job. Clerk can provide the Dockerfile
+   or rootfs recipe. Jobs need outbound HTTPS.
+3. **"Sign in with discomp" (OAuth) for apps**, with a scope such as `jobs:run` on the user's own
+   fleet, so the user never copies an API key. Until then, Clerk accepts a pasted API key.
+4. **Fleet status**: is any machine of this user online now, and its name, so Clerk can choose
+   before it submits.
+5. **Deep link for onboarding**: `discomp.cloud/join?app=clerk&return=https://clerk.discomp.cloud/own`
+   that returns to Clerk after the machine is approved.
+6. Later: GPU access for jobs (not in Release 1, D5). Until then, speech-to-text runs on CPU.
+   Videos with captions do not need it.
+
+## What Clerk builds
+
+- `/own` page, "Connect discomp" (API key first, OAuth when it exists), and machine status.
+- Stored link per user (encrypted token, fleet ID).
+- Routing: own machine first, shared GPU as fallback; per-user cache for own-machine results.
+- `clerk-job` (one-shot version of the fetch node) and the image recipe.

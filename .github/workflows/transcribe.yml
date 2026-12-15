@@ -89,6 +89,7 @@ jobs:
           STT_PROVIDER: local
           LOCAL_WHISPER_MODEL: ${{ vars.WHISPER_MODEL || 'large-v3-turbo' }}
           WHISPER_DEVICE: ${{ vars.WHISPER_DEVICE || 'auto' }}
+          WHISPER_COMPUTE_TYPE: ${{ vars.WHISPER_COMPUTE_TYPE || 'auto' }}
           WHISPER_CUDA_LIBS: ${{ vars.WHISPER_CUDA_LIBS || '1' }}
           YTDLP_COOKIES_FROM_BROWSER: ${{ vars.YTDLP_COOKIES_FROM_BROWSER }}
         run: |

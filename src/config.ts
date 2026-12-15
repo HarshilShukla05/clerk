@@ -10,6 +10,12 @@ export const config = {
   cookiesFile: env.YTDLP_COOKIES || "",
   /** e.g. "chrome", "firefox", "safari". Reads cookies straight from your browser. */
   cookiesFromBrowser: env.YTDLP_COOKIES_FROM_BROWSER || "",
+  /** e.g. http://user:pass@proxy:port — all yt-dlp traffic goes through it. */
+  proxy: env.YTDLP_PROXY || "",
+  /** Proxy only for these sites (comma-separated), e.g. "tiktok.com" when the node's network blocks it. */
+  proxySites: (env.PROXY_SITES || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+  /** The proxy for PROXY_SITES, e.g. socks5h://127.0.0.1:40000 (Cloudflare WARP through wireproxy). */
+  sitesProxy: env.PROXY_URL || "",
   /** auto | groq | openai | custom | local | none */
   sttProvider: (env.STT_PROVIDER || "auto").toLowerCase(),
   groqKey: env.GROQ_API_KEY || "",

@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clerk",
+  "main": "src/index.ts",
+  // The launch page (design/landing) is bundled into the Worker: see src/site.ts.
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html", "**/*.svg"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/*.png"], "fallthrough": true }
+  ],
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  // Served only on the custom domain.
+  "routes": [{ "pattern": "clerk.discomp.cloud", "custom_domain": true }],
+  "workers_dev": false,
+  "vars": {
+    // Public URL of this Worker. Change it when a custom domain is added.
+    "PUBLIC_URL": "https://clerk.discomp.cloud",
+    // Google OAuth client ID (public). Its secret is the OAUTH_CLIENT_SECRET secret.
+    "OAUTH_CLIENT_ID": "1076098912993-mn16qhmr0onlsc9ca0aj3fmf107gqdl1.apps.googleusercontent.com",
+    "DODO_ENV": "test_mode",
+    // trinity (India) cannot reach TikTok: refuse at once until a node can (proxy or WARP).
+    "UNAVAILABLE_SITES": "tiktok.com"
+  },
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "f2b8b3c2bcc1468c92ff2b03cd43d770" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "clerk", "database_id": "9058499f-1865-4748-ac88-3e03503b5183", "migrations_dir": "migrations" }],
+  // R2 is optional. Add it (and keep "ai") to let the service transcribe audio when no node GPU is free:
+  // "r2_buckets": [{ "binding": "STORE", "bucket_name": "clerk-store" }],
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "DISPATCHER", "class_name": "Dispatcher" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dispatcher"] }],
+  "ratelimits": [
+    { "name": "USER_RATE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "AUTH_RATE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // Daily clean-up of old request logs (src/guard.ts cleanup).
+  "triggers": { "crons": ["17 3 * * *"] }
+  // Secrets (wrangler secret put): ADMIN_EMAILS, OAUTH_CLIENT_SECRET, SESSION_SECRET,
+  // NODE_TOKEN, DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_PRODUCT_ID
+}

@@ -7,16 +7,46 @@ import type { VideoMeta } from "./types.js";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type RawInfo = Record<string, any>;
 
-function baseArgs(): string[] {
-  const a = ["--no-warnings", "--no-playlist", "--no-progress"];
+/**
+ * Only the extractors of the supported sites. This turns off the "generic" extractor, so a
+ * post that links to another address (for example a router on the node's home network)
+ * cannot make yt-dlp fetch it. Override with YTDLP_EXTRACTORS (comma-separated, regexes allowed).
+ * yt-dlp matches these against LOWERCASE extractor names (e.g. "apple:podcasts").
+ * scripts/check_extractors.py checks that every supported site has a matching extractor.
+ */
+export const EXTRACTORS =
+  process.env.YTDLP_EXTRACTORS ||
+  "instagram.*,youtube.*,tiktok.*,twitter.*,facebook.*,vimeo.*,reddit.*,linkedin.*,snapchat.*,pinterest.*," +
+    "twitch.*,dailymotion.*,soundcloud.*,apple:podcasts,loom.*,rumble.*,bilibili.*,ted.*,streamable.*,kick:.*,bluesky.*";
+
+/** Largest audio download, in bytes (yt-dlp --max-filesize). */
+const MAX_DOWNLOAD = process.env.YTDLP_MAX_FILESIZE || "600M";
+
+/** The proxy for this link: PROXY_URL for PROXY_SITES, else YTDLP_PROXY (if any). */
+export function proxyFor(url: string): string {
+  let host = "";
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    /* not a URL */
+  }
+  if (config.sitesProxy && config.proxySites.some((d) => host === d || host.endsWith(`.${d}`))) return config.sitesProxy;
+  return config.proxy;
+}
+
+function baseArgs(url = ""): string[] {
+  // --ignore-config: no config file on the machine can add options (for example --exec).
+  const a = ["--ignore-config", "--no-warnings", "--no-playlist", "--no-progress", "--use-extractors", EXTRACTORS];
   if (config.cookiesFile) a.push("--cookies", config.cookiesFile);
   if (config.cookiesFromBrowser) a.push("--cookies-from-browser", config.cookiesFromBrowser);
+  const proxy = proxyFor(url);
+  if (proxy) a.push("--proxy", proxy);
   return a;
 }
 
 export async function fetchInfo(url: string): Promise<RawInfo> {
   try {
-    const { stdout } = await run(config.ytdlp, [...baseArgs(), "-J", url], 120_000);
+    const { stdout } = await run(config.ytdlp, [...baseArgs(url), "-J", url], 120_000);
     return JSON.parse(stdout);
   } catch (err) {
     const msg = (err as Error).message;
@@ -97,7 +127,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export async function downloadSubtitle(info: RawInfo, choice: SubChoice, dir: string): Promise<string> {
   const infoPath = await saveInfo(info, dir);
   await run(config.ytdlp, [
-    ...baseArgs(),
+    ...baseArgs(info.webpage_url || info.original_url || ""),
     "--load-info-json",
     infoPath,
     "--skip-download",
@@ -123,29 +153,35 @@ export async function downloadSubtitle(info: RawInfo, choice: SubChoice, dir: st
 export async function downloadAudio(
   info: RawInfo,
   dir: string,
+  partSeconds = 1200,
+  maxSeconds = 0,
 ): Promise<{ parts: { path: string; offset: number }[] }> {
   const infoPath = await saveInfo(info, dir);
   await run(config.ytdlp, [
-    ...baseArgs(),
+    ...baseArgs(info.webpage_url || info.original_url || ""),
     "--load-info-json",
     infoPath,
+    "--max-filesize",
+    MAX_DOWNLOAD,
     "-f",
     "bestaudio/best",
     "-o",
     join(dir, "src.%(ext)s"),
   ]);
   const src = (await readdir(dir)).find((f) => f.startsWith("src.") && !f.endsWith(".part"));
-  if (!src) throw new Error("Audio download produced no file.");
+  if (!src) throw new Error("Audio download produced no file. It may be larger than the size limit.");
   const srcPath = join(dir, src);
 
   const mp3 = join(dir, "audio.mp3");
-  const enc = ["-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k"];
+  // -t: never convert more audio than the plan allows, even when the site reports no duration.
+  const enc = ["-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", ...(maxSeconds > 0 ? ["-t", String(maxSeconds + 1)] : [])];
   await run(config.ffmpeg, ["-y", "-loglevel", "error", "-i", srcPath, ...enc, mp3]);
 
   const LIMIT = 24 * 1024 * 1024;
-  if ((await stat(mp3)).size <= LIMIT) return { parts: [{ path: mp3, offset: 0 }] };
+  const dur = typeof info.duration === "number" ? info.duration : 0;
+  if ((await stat(mp3)).size <= LIMIT && (!dur || dur <= partSeconds * 1.25)) return { parts: [{ path: mp3, offset: 0 }] };
 
-  const PART = 1200; // seconds
+  const PART = partSeconds;
   await run(config.ffmpeg, [
     "-y", "-loglevel", "error", "-i", mp3,
     "-f", "segment", "-segment_time", String(PART), "-c", "copy",

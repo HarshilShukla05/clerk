@@ -43,6 +43,12 @@ export async function getTranscript(
     if (!isSupportedHost(url.hostname)) {
       throw new ClerkError("UNSUPPORTED", `This site is not supported yet. Supported: ${SUPPORTED_SITES.join(", ")}.`);
     }
+    // Sites the fetch nodes cannot reach right now (e.g. TikTok is blocked where the node runs).
+    // A clear answer at once is better than a 2-minute timeout. Set with the UNAVAILABLE_SITES var.
+    const off = (env.UNAVAILABLE_SITES ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (off.some((d) => url.hostname === d || url.hostname.endsWith(`.${d}`))) {
+      throw new ClerkError("UNSUPPORTED", `Links from ${url.hostname.replace(/^www\./, "")} are not available yet: our server cannot reach that site right now. We are fixing it.`);
+    }
     if (env.USER_RATE) {
       const { success } = await env.USER_RATE.limit({ key: userId });
       if (!success) throw new ClerkError("RATE_LIMITED", "Too many requests. Wait a minute and try again.");

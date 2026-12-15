@@ -10,6 +10,8 @@ export interface Env {
   AI?: Ai;
   /** "0" turns off cloud speech-to-text even when STORE and AI exist. */
   CLOUD_STT?: string;
+  /** Comma-separated sites to refuse at once, e.g. "tiktok.com" while no node can reach it. */
+  UNAVAILABLE_SITES?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
   USER_RATE?: RateLimit;
   /** Per-IP limit for sign-in and OAuth endpoints that need no token. */

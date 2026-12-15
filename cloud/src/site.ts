@@ -34,8 +34,10 @@ async function pageCsp(): Promise<string> {
       }),
     );
     csp =
-      `default-src 'none'; script-src ${hashes.join(" ")}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; ` +
-      "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+      // static.cloudflareinsights.com: Cloudflare Web Analytics, which the zone injects (visitor counts, no cookies).
+      `default-src 'none'; script-src ${hashes.join(" ")} https://static.cloudflareinsights.com; ` +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; " +
+      "connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
   }
   return csp;
 }

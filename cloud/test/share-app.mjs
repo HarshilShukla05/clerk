@@ -153,6 +153,7 @@ try {
   assert.deepEqual(jobs, [reel]);
   console.log("ok - node reconnect, double tap, real clipboard, POST and legacy GET, clean reload, cache hit");
 
+  assert.equal(await page.inputValue("#link"), "");
   await page.evaluate(async url => navigator.clipboard.writeText(url), silence);
   await page.click("#paste");
   await status("Check the link");
@@ -182,7 +183,7 @@ try {
   await status("copy it manually");
   console.log("ok - paste requires a tap, no empty cache, charge or copy, blocked clipboard");
 
-  await page.goto(base + "/account");
+  await page.goto(base + "/account#keys");
   await page.fill("input[name=name]", run);
   await page.click("button:has-text('Create key')");
   const key = await page.getByLabel("API key").inputValue();
@@ -193,10 +194,31 @@ try {
   const empty = await withKey(silence);
   assert.equal(empty.status(), 422);
   assert.match(await empty.text(), /^Clerk could not get this video: No words/);
-  await page.goto(base + "/account");
+  await page.goto(base + "/account#keys");
   await page.locator("tr").filter({ hasText: run }).getByRole("button", { name: "Delete" }).click();
   await page.waitForURL(base + "/account#keys");
   assert.equal((await withKey(reel)).status(), 401);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+  await page.goto(base + "/#connect");
+  assert(await page.locator('#connect a[href="/app"]').isVisible());
+  await page.click('#connect a[href="/developers"]');
+  assert.equal(await page.locator('link[rel="manifest"]').count(), 0);
+  await page.locator(".snippet button").first().click();
+  await page.getByRole("button", { name: "Copied" }).waitFor();
+  assert.equal(await clipboard(), "codex mcp add clerk --url " + base + "/mcp");
+  await page.click('a[href="/developers/api"]');
+  await page.locator(".snippet button").last().click();
+  await page.getByRole("button", { name: "Copied" }).waitFor();
+  const command = await clipboard();
+  assert(command.includes(base + "/api/transcript"));
+  assert(command.includes("Bearer $CLERK_API_KEY"));
+  assert(!command.includes(key));
+  await page.setViewportSize({ width: 320, height: 700 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.click('a[href="/account#keys"]');
+  assert(await page.locator('input[name="name"]').isVisible());
+  console.log("ok - chat-first landing, developer guides, copied commands, direct key setup");
+
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { value: "iPhone" }));
   await page.goto(base + "/app");
   assert(await page.isHidden("#android"));

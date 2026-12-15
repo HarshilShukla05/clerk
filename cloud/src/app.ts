@@ -5,6 +5,7 @@
  * - /app/share      accepts Android shares by POST and legacy GET installs
  * - /app/manifest.webmanifest, /app/sw.js, /app/icon-*.png
  * - /app/ios        how to set up the iPhone Shortcut (iOS has no web share target)
+ * - /developers     agent and HTTP setup guides, separate from the mobile app
  *
  * The page calls POST /api/transcript with the website session and the X-Clerk-App header.
  * A web page may write the clipboard only while it has focus: when the transcript arrives
@@ -17,6 +18,7 @@ import icon512m from "../assets/icon-512-maskable.png";
 import { extractUrl } from "./api";
 import { receiveShare, SHARE_TYPES } from "./share";
 import { JS } from "./app-client";
+import { COPY_SCRIPT, DEV_CSS, developerGuide } from "./developers";
 import type { Env } from "./env";
 import { esc } from "./pages";
 import { sessionUserId } from "./session";
@@ -90,20 +92,25 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 h1{font-size:clamp(24px,6vw,32px);line-height:1.1;letter-spacing:-.03em;margin:4px 0 8px}
 p{margin:.4em 0}.mute{color:var(--mute)}.small{font-size:13px}
 .card{background:var(--white);border:2.5px solid var(--ink);border-radius:14px;padding:14px;box-shadow:4px 4px 0 var(--ink);margin:14px 0}
-form.go{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:16px 0 8px}
-input[type=text]{width:100%;min-width:0;grid-column:1/-1;font:inherit;padding:12px;border:2.5px solid var(--ink);border-radius:12px;background:var(--white)}
-#submit{grid-column:1;grid-row:2}#paste{grid-column:2;grid-row:2}
+form.go{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+input[type=text]{flex:1;min-width:0;font:inherit;padding:12px;border:2.5px solid var(--ink);border-radius:12px;background:var(--white)}
+form.go:has(input:placeholder-shown) #submit,form.go:has(input:not(:placeholder-shown)) #paste{display:none}
+#signin{margin:18px 0}
+#options{margin-top:20px}
+#options summary{color:var(--mute);font-size:14px}
+#help{margin:4px 0 0}
 button:disabled{cursor:wait;opacity:.65}
 summary{cursor:pointer;font-weight:700;padding:10px 0}
 details p{margin:0 0 10px}
 .guide{font-size:15px}
 .guide h2{font-size:18px;letter-spacing:-.025em;margin:0 0 10px}
 .guide h2 span{background:var(--mark);padding:0 3px}
-.guide .row{margin:10px 0}
+#install,#test{margin:4px 0 8px}
 .guide a{font-weight:650}
 .result,.status{overflow-wrap:anywhere}
 .status:empty{display:none}
 .platforms{margin-top:4px}
+#android:not([hidden])+.platforms:not([hidden]){border-top:1px dashed #c9c2b4;margin-top:10px;padding-top:10px}
 .btn{display:inline-block;border:0;cursor:pointer;font:inherit;font-weight:700;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--white);box-shadow:3px 3px 0 var(--hot);text-decoration:none;white-space:nowrap}
 .btn.ghost{background:var(--white);color:var(--ink);border:2.5px solid var(--ink);box-shadow:none;padding:9px 14px}
 .btn.done{background:var(--ok);box-shadow:3px 3px 0 var(--ink)}
@@ -120,26 +127,27 @@ ol.steps{padding-left:1.3em}ol.steps li{margin:.5em 0}code{font:13.5px ui-monosp
 
 const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="3" width="24" height="20" rx="6" fill="#FFE14A" stroke="#141414" stroke-width="2.5"/><path d="M8 26l3-3.5" stroke="#141414" stroke-width="2.5" stroke-linecap="round"/><path d="M8 10h12M8 15h8" stroke="#141414" stroke-width="2.5" stroke-linecap="round"/><circle cx="26" cy="23" r="4.5" fill="#FF4A1C" stroke="#141414" stroke-width="2.5"/></svg>`;
 
-
-let csp = "";
-async function pageCsp(): Promise<string> {
+const policies = new Map<string, string>();
+async function pageCsp(script = JS): Promise<string> {
+  let csp = policies.get(script);
   if (!csp) {
-    const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JS));
+    const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script));
     const h = btoa(String.fromCharCode(...new Uint8Array(d)));
     csp =
       // static.cloudflareinsights.com: Cloudflare Web Analytics, which the zone injects.
       `default-src 'none'; script-src 'sha256-${h}' https://static.cloudflareinsights.com; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; ` +
       "manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+    policies.set(script, csp);
   }
   return csp;
 }
 
-function shell(title: string, body: string, script = ""): string {
+function shell(title: string, body: string, script = "", developer = false): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(title)}</title><meta name="theme-color" content="${PAPER}"><link rel="manifest" href="/app/manifest.webmanifest">
+<title>${esc(title)}</title><meta name="theme-color" content="${PAPER}">${developer ? "" : '<link rel="manifest" href="/app/manifest.webmanifest">'}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/app/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex">
-<style>${CSS}</style></head><body><main>
+<style>${CSS}${developer ? DEV_CSS : ""}</style></head><body><main>
 <header><a class="logo" href="/">${LOGO}clerk</a><a class="small" href="/account">Account</a></header>
 ${body}</main>${script ? `<script>${script}</script>` : ""}</body></html>`;
 }
@@ -149,30 +157,31 @@ async function appPage(signedIn: boolean, url: URL, external: boolean): Promise<
   const link = extractUrl(q.get("url")) ?? extractUrl(q.get("text")) ?? extractUrl(q.get("title"));
   const body = `<h1>Video in. Text out.</h1>
 <p class="mute">Share a video link to Clerk. Get the transcript on your clipboard.</p>
-<div class="card" id="signin"${signedIn ? " hidden" : ""}><p>Sign in to get transcripts on this device.</p><p><a class="btn" id="login" href="/login?next=app">Sign in with Google</a></p></div>
-<form class="go" id="go"${external ? " data-review" : ""}>
-<input type="text" id="link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a Reel or video link" aria-label="Video link" value="${esc(link ?? "")}" required>
-<button class="btn" id="submit">Get text</button><button class="btn ghost" id="paste" type="button" hidden>Paste link</button></form>
+<div id="signin"${signedIn ? " hidden" : ""}><a class="btn" id="login" href="/login?next=app">Sign in with Google</a></div>
+<form class="go" id="go"${signedIn ? "" : " hidden"}${external ? " data-review" : ""}>
+<input type="text" id="link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a video link" aria-label="Video link" value="${esc(link ?? "")}" required>
+<button class="btn" id="submit">Get text</button><button class="btn ghost" id="paste" type="button" hidden>Paste</button></form>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 <div class="card result" id="result" hidden><h2 id="rt"></h2><p class="mute small" id="rm"></p><div class="row"><button class="btn" id="copy" type="button">Copy</button></div><div class="text" id="rx"></div></div>
-<p class="mute small">Free includes 25 transcripts per month. Only successful requests count.</p>
+<p class="mute small">25 free transcripts a month</p>
 <div class="card guide" id="guide">
 <div id="android">
-<h2>Share a Reel <span>straight to Clerk</span></h2>
-<p id="installState">In Chrome on Android, tap <b>⋮ → Add to Home screen → Install</b>. A shortcut alone can’t receive shares.</p>
-<p>In Instagram, tap the share arrow, then <b>Share to…</b> or <b>More</b>. Expand the Android app list and choose <b>Clerk</b>.</p>
-<div class="row"><button class="btn" id="install" hidden>Install Clerk</button><button class="btn ghost" id="test" hidden>Test sharing</button></div>
-<p id="testHint" class="small mute" hidden>Test with a sample link. Choose Clerk in the menu. This won’t use your quota.</p>
-<details id="help"><summary>Clerk missing from the app list?</summary>
-<p>Look for Clerk in <b>Settings → Apps</b>. If it’s missing, open this page in Chrome, choose <b>Install app</b> or <b>Add to Home screen → Install</b> and wait for installation to finish.</p>
-<p>Try sharing a page from Chrome and open the full app list. If Clerk appears there, Instagram may be showing its own suggestions or sharing a file. Clerk accepts links.</p>
-<p>You can also tap <b>Copy link</b> in Instagram, paste it in Clerk and tap <b>Get text</b>.</p>
-</details>
+<h2>Share from <span>Instagram</span></h2>
+<p id="installState">In Chrome on Android, tap <b>⋮ → Add to Home screen → Install</b>.</p>
+<button class="btn${signedIn ? "" : " ghost"}" id="install" hidden>Install Clerk</button>
+<p>On a Reel, tap <b>Share → Share to… → Clerk</b>.</p>
+<details id="help"><summary>Can’t find Clerk?</summary>
+<p>Tap <b>More</b> to see all Android apps. If Clerk is missing from Settings → Apps, install it from Chrome. A shortcut alone can’t receive links.</p>
+<p id="testHint" hidden>Choose Clerk in the menu. This test is free.</p>
+<button class="btn ghost" id="test" hidden>Test sharing</button>
+<p>You can also tap <b>Copy link</b> on the Reel and paste it here.</p>
+</details></div>
+<div class="platforms" id="iphone"><p>Use a Shortcut to add Clerk to the iPhone share sheet.</p><a href="/app/ios">Set up the iPhone Shortcut →</a></div>
 </div>
-<div class="platforms" id="iphone"><p>On iPhone, use a Shortcut to put Clerk in the share sheet. Adding Clerk to the Home Screen only gives you an app icon.</p><a href="/app/ios">Set up the iPhone Shortcut →</a></div>
-</div>
+<details id="histbox" hidden><summary>Recent transcripts</summary><ul class="hist" id="hist"></ul></details>
+<details id="options"><summary>More options</summary>
 <p><button class="btn ghost" id="notif" type="button" hidden>Turn on notifications</button></p>
-<div id="histbox" hidden><h2 style="font-size:16px;margin:22px 0 6px">Recent</h2><ul class="hist" id="hist"></ul></div>`;
+<p>Prefer to work in chat? Connect <a href="/#connect">Claude</a> or <a href="/developers">Codex</a>.</p></details>`;
   return new Response(shell("Clerk", body, JS), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
@@ -187,7 +196,7 @@ async function appPage(signedIn: boolean, url: URL, external: boolean): Promise<
 function iosPage(base: string): Response {
   const api = `${base}/api/transcript?format=text`;
   const body = `<h1>Clerk on iPhone</h1>
-<p class="mute">iOS keeps web apps out of the share sheet, so Clerk uses a Shortcut. You set it up once (about 2 minutes). Then: tap <b>Share</b> on a reel → <b>Clerk</b> → the transcript is on your clipboard and a notification says so.</p>
+<p class="mute">Set up the Shortcut once. Then tap <b>Share → Clerk</b> on a Reel to copy the transcript.</p>
 <div class="card"><b>1. Get your Clerk key</b><p>Open <a href="/account#keys">your account</a>, create an API key, and copy it. It starts with <code>clk_</code>.</p></div>
 <div class="card"><b>2. Build the Shortcut</b>
 <ol class="steps">
@@ -202,7 +211,7 @@ function iosPage(base: string): Response {
 <li>Under <b>If</b>, use <b>Show Notification</b> with that text. Under <b>Otherwise</b>, use <b>Copy to Clipboard</b> with the text from step 4, then <b>Show Notification</b> with <code>Clerk transcript copied</code>.</li>
 </ol></div>
 <div class="card"><b>3. Use it</b><p>In Instagram, YouTube or X, tap <b>Share</b> → <b>Clerk</b>. Scroll down to the actions list the first time. A new Reel takes about 15 seconds. Clerk reports a failed request in a notification and leaves your clipboard alone.</p></div>
-<p class="small mute">Your key acts as your account: anyone who has it can use your monthly transcripts. You can delete it in your account at any time.</p>`;
+<p class="small mute">Keep your key private. Anyone who has it can use your monthly transcripts. You can delete the key in your account.</p>`;
   return new Response(shell("Clerk on iPhone", body), {
     headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'", "Cache-Control": "public, max-age=300" },
   });
@@ -210,6 +219,18 @@ function iosPage(base: string): Response {
 
 export async function appRoute(req: Request, env: Env, url: URL): Promise<Response | null> {
   const p = url.pathname;
+  if ((p === "/developers" || p === "/developers/api") && (req.method === "GET" || req.method === "HEAD")) {
+    const api = p.endsWith("/api");
+    const guide = developerGuide((env.PUBLIC_URL || url.origin).replace(/\/$/, ""), api);
+    return new Response(shell(api ? "Clerk transcript API" : "Clerk for developers", guide, COPY_SCRIPT, true), {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": await pageCsp(COPY_SCRIPT),
+        "Cache-Control": "public, max-age=300",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
   if (!p.startsWith("/app") || (p.length > 4 && p[4] !== "/")) return null;
   if (p === "/app/share" && req.method === "POST") return receiveShare(req);
   if (req.method !== "GET" && req.method !== "HEAD") return null;

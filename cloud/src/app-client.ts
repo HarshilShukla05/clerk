@@ -35,25 +35,26 @@ function setupAndroid() {
   const install = $("install"), state = $("installState");
   $("iphone").hidden = true;
   const standalone = matchMedia("(display-mode: standalone)").matches;
-  if (!standalone && !shareLaunch && !reopen && !input.value) form.before($("guide"));
+  if (signin.hidden && !standalone && !shareLaunch && !reopen && !input.value) form.before($("guide"));
   let prompt;
   function installed() {
     install.hidden = true;
-    state.textContent = "Chrome found Clerk on this device. Check that it can receive links.";
+    state.hidden = true;
   }
   if (standalone) {
-    state.textContent = "Check that Clerk can receive links on this device.";
+    installed();
   } else {
     window.addEventListener("beforeinstallprompt", e => {
       e.preventDefault();
       prompt = e;
-      state.textContent = "Install Clerk as an app to receive links from the Android share menu.";
+      state.hidden = true;
       install.hidden = false;
     });
     install.onclick = async () => {
       const current = prompt;
       install.hidden = true;
       prompt = null;
+      state.hidden = false;
       try {
         await current.prompt();
         if ((await current.userChoice).outcome === "accepted") {
@@ -65,14 +66,16 @@ function setupAndroid() {
     };
     window.addEventListener("appinstalled", () => {
       install.hidden = true;
+      state.hidden = false;
       state.textContent = "When Clerk appears in Settings → Apps, test sharing.";
+      $("help").open = true;
     });
   }
   if (navigator.getInstalledRelatedApps) {
     navigator.getInstalledRelatedApps().then(apps => {
       if (apps.some(a => a.platform === "webapp")) {
         installed();
-        if ($("guide").nextElementSibling === form) $("notif").parentElement.before($("guide"));
+        if ($("guide").nextElementSibling === form) $("histbox").before($("guide"));
       }
     }).catch(() => {});
   }
@@ -197,6 +200,7 @@ async function run() {
     if (!item.ok || !hasText(item)) {
       if (item.code === "NOT_SIGNED_IN") {
         signin.hidden = false;
+        form.hidden = true;
         renderRecent();
       }
       const message = item.ok ? "No words found. Your monthly limit hasn’t changed." :
@@ -206,6 +210,8 @@ async function run() {
       return;
     }
     save(item);
+    input.value = "";
+    if (shareLaunch) $("guide").hidden = true;
     show(item);
     pending = item;
     if (document.hidden) {
@@ -246,12 +252,12 @@ renderRecent();
 if (shareLaunch) {
   if (input.value === testUrl) {
     input.value = "";
-    $("installState").textContent = "Clerk received the test link.";
+    $("installState").hidden = true;
     status("Sharing works. Choose Clerk when you share a Reel link.", "ok");
   } else if (!input.value) {
     status("No link came through. In Instagram, choose Share to… or Copy link.", "err");
   } else if (form.hasAttribute("data-review")) {
-    status("Check this link, then tap Get text.");
+    status(signin.hidden ? "Check this link, then tap Get text." : "Sign in first, then tap Get text.");
   } else run();
 } else if (reopen) {
   const item = recent()[0];

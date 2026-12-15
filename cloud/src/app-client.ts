@@ -1,0 +1,269 @@
+// This exact script is hashed into the CSP by app.ts. Never interpolate share data here.
+export const JS = String.raw`(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const form = $("go"), input = $("link"), signin = $("signin"), result = $("result");
+const shareLaunch = location.pathname === "/app/share";
+const reopen = new URLSearchParams(location.search).get("copy") === "last";
+const testUrl = location.origin + "/app?share-test=1";
+if (shareLaunch && location.hash) {
+  input.value = new URLSearchParams(location.hash.slice(1)).get("url") || input.value;
+}
+if (shareLaunch || location.search || location.hash) history.replaceState(null, "", "/app");
+
+function status(message, kind = "") {
+  const el = $("status");
+  el.className = "status " + kind;
+  el.textContent = message;
+  if (kind === "busy") {
+    const spinner = document.createElement("span");
+    spinner.className = "spin";
+    el.prepend(spinner);
+  }
+}
+
+if (navigator.serviceWorker) {
+  navigator.serviceWorker.register("/app/sw.js", { scope: "/app" }).catch(() => {
+    $("installState").textContent = "Clerk couldn’t finish setup. Reconnect and reload this page.";
+  });
+  navigator.serviceWorker.addEventListener("message", e => {
+    if (e.data?.t === "copy") copyPending();
+  });
+}
+
+function setupAndroid() {
+  const install = $("install"), state = $("installState");
+  $("iphone").hidden = true;
+  const standalone = matchMedia("(display-mode: standalone)").matches;
+  if (!standalone && !shareLaunch && !reopen && !input.value) form.before($("guide"));
+  let prompt;
+  function installed() {
+    install.hidden = true;
+    state.textContent = "Chrome found Clerk on this device. Check that it can receive links.";
+  }
+  if (standalone) {
+    state.textContent = "Check that Clerk can receive links on this device.";
+  } else {
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault();
+      prompt = e;
+      state.textContent = "Install Clerk as an app to receive links from the Android share menu.";
+      install.hidden = false;
+    });
+    install.onclick = async () => {
+      const current = prompt;
+      install.hidden = true;
+      prompt = null;
+      try {
+        await current.prompt();
+        if ((await current.userChoice).outcome === "accepted") {
+          state.textContent = "Wait for Chrome to finish installing Clerk, then test sharing.";
+          return;
+        }
+      } catch {}
+      $("help").open = true;
+    };
+    window.addEventListener("appinstalled", () => {
+      install.hidden = true;
+      state.textContent = "When Clerk appears in Settings → Apps, test sharing.";
+    });
+  }
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(apps => {
+      if (apps.some(a => a.platform === "webapp")) {
+        installed();
+        if ($("guide").nextElementSibling === form) $("notif").parentElement.before($("guide"));
+      }
+    }).catch(() => {});
+  }
+
+  // The outgoing share promise cannot tell us which app was selected.
+  // Confirm success only inside the receiving Clerk window.
+  if (navigator.share) {
+    $("test").hidden = $("testHint").hidden = false;
+    $("test").onclick = async () => {
+      try {
+        await navigator.share({ text: testUrl });
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        $("testHint").textContent = "Try Share from a Chrome tab and expand the full app list.";
+        $("help").open = true;
+      }
+    };
+  }
+}
+if (/Android/i.test(navigator.userAgent)) setupAndroid();
+else if (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) $("android").hidden = true;
+
+const hasText = item => typeof item?.text === "string" && item.text.trim().length > 0;
+const key = "clerk.history";
+function recent() {
+  if (!signin.hidden) return [];
+  try { return JSON.parse(localStorage.getItem(key) || "[]").filter(hasText); }
+  catch { return []; }
+}
+function renderRecent() {
+  const items = recent();
+  $("histbox").hidden = !items.length;
+  $("hist").replaceChildren();
+  for (const item of items) {
+    const row = document.createElement("li"), title = document.createElement("span");
+    title.textContent = item.title || item.url;
+    const button = document.createElement("button");
+    button.className = "btn ghost";
+    button.textContent = "Copy";
+    button.onclick = () => copy(item, button);
+    row.append(title, button);
+    $("hist").append(row);
+  }
+}
+function save(item) {
+  const { url, title, text } = item;
+  const items = recent().filter(x => x.url !== url);
+  items.unshift({ url, title, text, at: Date.now() });
+  try { localStorage.setItem(key, JSON.stringify(items.slice(0, 20))); }
+  catch { return; } // Quota or private browsing must not prevent copying.
+  renderRecent();
+}
+
+let pending, copying = false;
+function show(item) {
+  result.hidden = false;
+  $("rt").textContent = item.title || item.url;
+  $("rm").textContent = [item.uploader, item.platform, item.cached ? "cached" : ""].filter(Boolean).join(" · ");
+  $("rx").textContent = item.text;
+  $("copy").onclick = () => copy(item, $("copy"));
+}
+async function copy(item, button) {
+  if (!hasText(item)) return false;
+  try {
+    await navigator.clipboard.writeText(item.text);
+    button.textContent = "Copied";
+    button.classList.add("done");
+    setTimeout(() => { button.textContent = "Copy"; button.classList.remove("done"); }, 1600);
+    status("Copied to your clipboard. Paste it anywhere.", "ok");
+    return true;
+  } catch {
+    if (button !== $("copy")) show(item);
+    status("Select the transcript and copy it manually. Clipboard access is blocked.", "err");
+    return false;
+  }
+}
+async function copyPending() {
+  if (!pending || copying || document.hidden) return;
+  copying = true;
+  const item = pending;
+  pending = null;
+  const ok = await copy(item, $("copy"));
+  copying = false;
+  if (!ok) status("Transcript ready. Tap Copy.");
+}
+document.addEventListener("visibilitychange", copyPending);
+window.addEventListener("focus", copyPending);
+
+async function notify(title, body) {
+  if (window.Notification?.permission !== "granted" || !navigator.serviceWorker) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(title, { body, tag: "clerk", icon: "/app/icon-192.png" });
+  } catch {}
+}
+if (window.Notification?.permission === "default" && navigator.serviceWorker) {
+  $("notif").hidden = false;
+  $("notif").onclick = async () => {
+    $("notif").hidden = (await Notification.requestPermission()) !== "default";
+  };
+}
+
+async function run() {
+  const text = input.value.trim();
+  if (input.disabled || !text) return;
+  if (!signin.hidden) {
+    status("Sign in first, then tap Get text.");
+    return;
+  }
+  input.disabled = $("submit").disabled = $("paste").disabled = true;
+  pending = null;
+  result.hidden = true;
+  status("Getting the transcript…", "busy");
+  try {
+    const res = await fetch("/api/transcript", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Clerk-App": "1" },
+      body: JSON.stringify({ text })
+    });
+    const item = await res.json().catch(() => ({ message: "Clerk lost the connection. Try again." }));
+    if (!item.ok || !hasText(item)) {
+      if (item.code === "NOT_SIGNED_IN") {
+        signin.hidden = false;
+        renderRecent();
+      }
+      const message = item.ok ? "No words found. Your monthly limit hasn’t changed." :
+        item.message || "Clerk couldn’t get this video. Try again.";
+      status(message, "err");
+      if (document.hidden) notify("Clerk couldn’t get this video", message);
+      return;
+    }
+    save(item);
+    show(item);
+    pending = item;
+    if (document.hidden) {
+      status("Transcript ready. Tap Copy.");
+      notify("Transcript ready", "Tap to copy " + (item.title || item.url));
+    } else await copyPending();
+  } catch {
+    status("Connection interrupted. Check your internet and try again.", "err");
+  } finally {
+    input.disabled = $("submit").disabled = $("paste").disabled = false;
+  }
+}
+form.onsubmit = e => { e.preventDefault(); run(); };
+if (navigator.clipboard?.readText) {
+  $("paste").hidden = false;
+  $("paste").onclick = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) return status("Copy a video link first.", "err");
+      input.value = text.replace(/\s+/g, " ");
+      status(signin.hidden ? "Check the link, then tap Get text." : "Sign in first, then tap Get text.");
+    } catch {
+      input.focus();
+      status("Touch and hold the link field, then choose Paste.", "err");
+    }
+  };
+}
+
+// Keep a draft only for an explicit sign-in, for this tab and for ten minutes.
+// A redirect back from Google never spends a transcript by itself.
+const draft = "clerk.signin-link";
+$("login").onclick = () => {
+  try {
+    sessionStorage.setItem(draft, JSON.stringify({ value: input.value.slice(0, 4000), at: Date.now() }));
+  } catch {}
+};
+renderRecent();
+if (shareLaunch) {
+  if (input.value === testUrl) {
+    input.value = "";
+    $("installState").textContent = "Clerk received the test link.";
+    status("Sharing works. Choose Clerk when you share a Reel link.", "ok");
+  } else if (!input.value) {
+    status("No link came through. In Instagram, choose Share to… or Copy link.", "err");
+  } else if (form.hasAttribute("data-review")) {
+    status("Check this link, then tap Get text.");
+  } else run();
+} else if (reopen) {
+  const item = recent()[0];
+  if (item) { show(item); pending = item; copyPending(); }
+} else if (signin.hidden && !input.value) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(draft));
+    sessionStorage.removeItem(draft);
+    if (saved?.value && Date.now() - saved.at < 600000) {
+      input.value = saved.value;
+      status("Link ready. Tap Get text.");
+    }
+  } catch {}
+}
+})();`;

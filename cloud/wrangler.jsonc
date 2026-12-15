@@ -19,6 +19,7 @@
     // Google OAuth client ID (public). Its secret is the OAUTH_CLIENT_SECRET secret.
     "OAUTH_CLIENT_ID": "1076098912993-mn16qhmr0onlsc9ca0aj3fmf107gqdl1.apps.googleusercontent.com",
     "DODO_ENV": "test_mode",
+    "MONITORED_NODE": "trinity",
     // trinity (India) cannot reach TikTok: refuse at once until a node can (proxy or WARP).
     "UNAVAILABLE_SITES": "tiktok.com"
   },

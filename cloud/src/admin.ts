@@ -1,4 +1,5 @@
 import type { Env } from "./env";
+import { reviewFailures, type RequestSample } from "./monitoring";
 import { esc, page } from "./pages";
 
 type Row = Record<string, any>;
@@ -76,7 +77,7 @@ export async function adminDashboard(env: Env): Promise<Response> {
     q(`SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS n FROM requests WHERE ok = 1 AND created_at > ?1 GROUP BY day`, d14),
     q(`SELECT date(created_at, 'unixepoch') AS day, COUNT(DISTINCT user_id) AS n FROM requests WHERE created_at > ?1 GROUP BY day`, d14),
     q(`SELECT COALESCE(detail, '?') AS app, COUNT(*) AS n, MAX(created_at) AS last FROM events WHERE type = 'connect' GROUP BY app ORDER BY n DESC LIMIT 20`),
-    q(`SELECT url, ok FROM requests WHERE created_at > ?1 ORDER BY created_at DESC LIMIT 5000`, d7),
+    q(`SELECT url, ok, error_code, created_at FROM requests WHERE created_at > ?1 ORDER BY created_at DESC LIMIT 5000`, d7),
     q(`SELECT e.type, e.detail, e.created_at, u.email FROM events e LEFT JOIN users u ON u.id = e.user_id ORDER BY e.created_at DESC LIMIT 25`),
     q(`SELECT r.url, r.ok, r.error_code, r.cache_hit, r.ms, r.created_at, u.email FROM requests r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.created_at DESC LIMIT 25`),
     q(`SELECT u.email, COUNT(*) AS n, SUM(r.ok) AS ok, MAX(r.created_at) AS last FROM requests r JOIN users u ON u.id = r.user_id WHERE r.created_at > ?1 GROUP BY r.user_id ORDER BY n DESC LIMIT 15`, d7),
@@ -86,6 +87,8 @@ export async function adminDashboard(env: Env): Promise<Response> {
   const r = res.map((x) => (x.results ?? []) as Row[]);
   const [users, active, reqs, conns, signupDays, txDays, activeDays, apps, urls, events, recent, top, errs, counters] = r;
   const s = await env.DISPATCHER.get(env.DISPATCHER.idFromName("global")).status();
+  const review = reviewFailures(urls as RequestSample[], now);
+  const missing = env.MONITORED_NODE && !s.nodes.some(n => n.id === env.MONITORED_NODE);
 
   const platforms = new Map<string, { n: number; ok: number }>();
   for (const u of urls) {
@@ -116,6 +119,8 @@ export async function adminDashboard(env: Env): Promise<Response> {
     .slice(0, 40);
 
   const body = `<header><b>Clerk · live</b><span class="pill ${s.nodes.length ? "good" : "bad"}">${s.nodes.length ? `● ${s.nodes.length} node${s.nodes.length > 1 ? "s" : ""} online` : "● no nodes online"}</span></header>
+${missing ? `<p role="alert"><b>${esc(env.MONITORED_NODE)} is offline.</b> Check the fetch node connection.</p>` : ""}
+${review.elevated ? `<p role="alert"><b>Elevated service errors.</b> ${review.failures} of ${review.attempts} attempts failed in the last 15 minutes, excluding user and content errors.</p>` : ""}
 <div class="tiles">
 ${tile("Users", String(users[0]?.n ?? 0), `+${users[0]?.d1 ?? 0} today · +${users[0]?.d7 ?? 0} this week`)}
 ${tile("Active users", String(active[0]?.a1 ?? 0), `${active[0]?.a7 ?? 0} in 7 days`)}
@@ -146,6 +151,11 @@ ${bars("Active users per day", fillDays(activeDays, 14))}
     .map((t) => `<tr><td>${esc(t.email)}</td><td>${t.n}</td><td class="mute">${ago(t.last)}</td></tr>`)
     .join("") || `<tr><td class="mute" colspan="3">None yet.</td></tr>`}</table>
 <h2>Errors, 24 h</h2><table>${errs.map((e) => `<tr><td>${esc(e.error_code)}</td><td>${e.n}</td></tr>`).join("") || `<tr><td class="mute">No errors.</td></tr>`}</table>
+<h2>Daily failure review</h2>
+<p class="mute small">By site and error, from the latest 5,000 requests. Compare the last 24 hours with the preceding six days.</p>
+<table><tr><th>Site</th><th>Error</th><th>24 h</th><th>Prior 6 d</th></tr>${review.patterns.map(p =>
+    `<tr><td>${esc(p.site)}</td><td>${esc(p.code)}</td><td>${p.count}</td><td>${p.previous}</td></tr>`
+  ).join("") || `<tr><td class="mute" colspan="4">No failures in the last 24 hours.</td></tr>`}</table>
 <h2>Nodes</h2><table><tr><th>Node</th><th>Busy</th><th>Up</th></tr>${s.nodes
     .map((n) => `<tr><td>${esc(n.id)} <span class="mute">v${esc(n.version)}</span></td><td>${n.busy}/${n.capacity}</td><td>${Math.round(n.connectedSec / 60)} min</td></tr>`)
     .join("")}</table><p class="mute small">Waiting for a slot: ${s.queued ?? 0} · App registrations today: ${counters.find((c) => c.name === "oauth_register")?.n ?? 0} of 300</p>
@@ -155,6 +165,8 @@ ${bars("Active users per day", fillDays(activeDays, 14))}
 }
 
 const ADMIN_CSS = `main{max-width:1180px}
+[role=alert]{border-left:4px solid #b3261e;padding:10px;background:var(--card)}
+td{overflow-wrap:anywhere}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .big{font-size:1.9rem;font-weight:700;letter-spacing:-.02em;line-height:1.2}.small{font-size:12px}

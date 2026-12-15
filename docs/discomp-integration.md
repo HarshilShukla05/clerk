@@ -55,3 +55,32 @@ its owner's links. Its results never enter Clerk's shared cache.
 - Stored link per user (encrypted token, fleet ID).
 - Routing: own machine first, shared GPU as fallback; per-user cache for own-machine results.
 - `clerk-job` (one-shot version of the fetch node) and the image recipe.
+
+## Test the private pilot
+
+1. Build with `npm ci && npm run build`. Run `node --test image/job.test.mjs` on
+   Linux with FFmpeg. The fixtures replace yt-dlp and the speech model. Run
+   `npm run check && npm test` in cloud after you install its dependencies.
+2. Build with `docker build -f image/Dockerfile -t clerk-job:pilot .` from the root.
+   The build loads the local model with network downloads disabled for that check.
+   Test a public captioned video and one with speech only. Check the JSON output.
+   Repeat on each target CPU before you publish a manifest for it.
+3. Deploy the Discomp machine report, JSON routes and the join page first.
+   Apply cloud/migrations/0004_private_fleet.sql to the pilot D1 database.
+   Set DISCOMP_KEY_SECRET as a Worker secret with 32 random bytes in base64.
+   Set DISCOMP_IMAGE to the repository and tested per-CPU manifest digests.
+   The syntax is `registry/path@x86_64=sha256:<64 hex digits>,aarch64=sha256:<64 hex digits>`.
+   Omit untested CPUs. Omit DISCOMP_IMAGE to disable the pilot.
+4. Open /own and connect a separate Discomp key for the same Google account.
+   A key has general consumer access. OAuth for apps is pending. The Worker binds
+   each encrypted key to the user, subject and fleet. Keep the secret until all
+   accounts disconnect or you migrate the stored keys.
+5. Check two users, an offline machine, a busy guard, a lost submit response and
+   a repeated link. Disconnect and confirm that the link and private rows are gone.
+   Revoke the key in Discomp. Disconnect does not cancel a running job.
+
+The pilot requests two CPUs, 4 GiB of memory and 8 GiB of disk. It limits command
+execution to 600 seconds. Queue time is separate. A caller can repeat the link to
+resume a pending job. Discomp retains 32 KiB of stdout. The job refuses a larger
+result. Keep the video length limit of the user's plan. Private jobs do not consume
+a monthly transcript. A new job on the shared node uses the regular plan.

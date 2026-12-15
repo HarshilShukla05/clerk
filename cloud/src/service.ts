@@ -1,3 +1,4 @@
+import { enabled, privateTranscript } from "./discomp";
 import { canonicalId, ClerkError, isSupportedHost, normalizeUrl, sha256Hex, SUPPORTED_SITES } from "./canonical";
 import { addUsage, accountSummary, getUser, logRequest } from "./db";
 import type { Env } from "./env";
@@ -38,16 +39,11 @@ export async function getTranscript(
   const t0 = Date.now();
   let key: string | undefined;
   let nodeId: string | undefined;
+  let privateRequest = false;
   try {
     const url = normalizeUrl(rawUrl);
     if (!isSupportedHost(url.hostname)) {
       throw new ClerkError("UNSUPPORTED", `This site is not supported yet. Supported: ${SUPPORTED_SITES.join(", ")}.`);
-    }
-    // Sites the fetch nodes cannot reach right now (e.g. TikTok is blocked where the node runs).
-    // A clear answer at once is better than a 2-minute timeout. Set with the UNAVAILABLE_SITES var.
-    const off = (env.UNAVAILABLE_SITES ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-    if (off.some((d) => url.hostname === d || url.hostname.endsWith(`.${d}`))) {
-      throw new ClerkError("UNSUPPORTED", `Links from ${url.hostname.replace(/^www\./, "")} are not available yet: our server cannot reach that site right now. We are fixing it.`);
     }
     if (env.USER_RATE) {
       const { success } = await env.USER_RATE.limit({ key: userId });
@@ -56,17 +52,30 @@ export async function getTranscript(
     const user = await getUser(env, userId);
     if (!user) throw new ClerkError("NOT_SIGNED_IN", "Your account was not found. Reconnect the connector.");
     ctx.waitUntil(env.DB.prepare(`UPDATE users SET last_seen_at = ?1 WHERE id = ?2`).bind(Math.floor(Date.now() / 1000), userId).run().catch(() => {}));
+    const cid = canonicalId(url);
+    key = await cacheKey(cid, opts);
     const acct = await accountSummary(env, user);
+    if (enabled(env) && (!opts.mode || opts.mode === "auto")) {
+      privateRequest = true;
+      if (url.username || url.password || url.port) throw new ClerkError("BAD_URL", "Use a public video link.");
+      try {
+        const own = await privateTranscript(env, user, key, url, opts.lang, acct.plan.maxDurationSec);
+        if (own) return own;
+        privateRequest = false;
+      } catch (error) {
+        if (error instanceof ClerkError) throw error;
+        throw new ClerkError("FETCH_FAILED", "Cannot verify the private job result. Check your Discomp connection and try again.");
+      }
+    }
     if (acct.left <= 0) {
       throw new ClerkError(
         "QUOTA",
         `You used all ${acct.plan.monthlyTranscripts} transcripts of the ${acct.plan.name} plan this month.` +
-          (acct.plan.id === "free" ? ` Upgrade at ${publicUrl(env)}/account` : " The limit resets on the 1st (UTC)."),
+          (enabled(env) ? " Run Clerk on your own computer, no limit: clerk.discomp.cloud/own" :
+           acct.plan.id === "free" ? ` Upgrade at ${publicUrl(env)}/account` : " The limit resets on the 1st (UTC)."),
       );
     }
 
-    const cid = canonicalId(url);
-    key = await cacheKey(cid, opts);
     const cached = await readCached(env, key);
     if (cached) {
       ctx.waitUntil(
@@ -77,6 +86,13 @@ export async function getTranscript(
         ]),
       );
       return { transcript: cached, cacheHit: true };
+    }
+
+    // Sites the fetch nodes cannot reach right now (e.g. TikTok is blocked where the node runs).
+    // A clear answer at once is better than a 2-minute timeout. Set with the UNAVAILABLE_SITES var.
+    const off = (env.UNAVAILABLE_SITES ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (off.some((d) => url.hostname === d || url.hostname.endsWith(`.${d}`))) {
+      throw new ClerkError("UNSUPPORTED", `Links from ${url.hostname.replace(/^www\./, "")} are not available yet: our server cannot reach that site right now. We are fixing it.`);
     }
 
     // A link we already know is too long for this plan is refused without a fetch.
@@ -173,7 +189,7 @@ export async function getTranscript(
     const e = err instanceof ClerkError ? err : new ClerkError("INTERNAL", (err as Error)?.message ?? String(err));
     if (!(err instanceof ClerkError)) console.error("getTranscript internal error", err);
     ctx.waitUntil(
-      logRequest(env, { userId, url: rawUrl, key, cacheHit: false, ok: false, errorCode: e.code, ms: Date.now() - t0, nodeId }).catch(() => {}),
+      logRequest(env, { userId, url: privateRequest ? "[private]" : rawUrl, key: privateRequest ? undefined : key, cacheHit: false, ok: false, errorCode: e.code, ms: Date.now() - t0, nodeId }).catch(() => {}),
     );
     throw e;
   }

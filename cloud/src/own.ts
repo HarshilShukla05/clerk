@@ -1,0 +1,73 @@
+import { ClerkError } from "./canonical";
+import { getUser } from "./db";
+import { connect, eligible, enabled, fleetStatus, linkFor } from "./discomp";
+import type { Env } from "./env";
+import { esc, page } from "./pages";
+import { sessionUserId } from "./session";
+
+const join = "https://discomp.cloud/join?app=clerk&return=https://clerk.discomp.cloud/own";
+
+export async function ownPage(env: Env, request: Request) {
+  const render = (content: string, status = 200) =>
+    page(
+      "Run Clerk on your computer",
+      `<a href="/account">Your account</a><h1>Run Clerk on your computer</h1>${content}`,
+      status,
+      { "Cache-Control": "private, no-store" },
+    );
+  if (!enabled(env)) return render("<p>Private Fleet is not available yet.</p>", 503);
+  const uid = await sessionUserId(env, request);
+  const user = uid && (await getUser(env, uid));
+  if (!user) return new Response(null, { status: 302, headers: { Location: "/login?next=own" } });
+  const disconnect =
+    '<form method="post" action="/own"><button class="btn ghost" name="action" value="disconnect">Disconnect and delete private transcripts</button></form>';
+  try {
+    if (request.method === "POST") {
+      if (request.headers.get("Origin") !== new URL(env.PUBLIC_URL).origin)
+        return render("<p>Invalid request origin.</p>", 403);
+      const form = await request.formData();
+      if (form.get("action") === "disconnect") {
+        await env.DB.prepare("DELETE FROM discomp_links WHERE user_id=?1").bind(user.id).run();
+      } else if (form.get("action") === "connect") {
+        await connect(env, user, String(form.get("key") ?? "").trim());
+      } else return render("<p>Invalid request.</p>", 400);
+      return new Response(null, { status: 303, headers: { Location: "/own" } });
+    }
+    const link = await linkFor(env, user);
+    const intro = `<p>Signed in as ${esc(user.email)}. Jobs on your computer have no monthly limit. Private transcripts stay in your account.</p>
+      <p>If no machine can run a new job, Clerk uses its shared service. That counts against your monthly limit.</p>`;
+    if (!link)
+      return render(
+        intro +
+          `<div class="card"><h2>Connect Discomp</h2>
+      <p>Sign in to <a href="https://discomp.cloud/owner/" target="_blank" rel="noreferrer">Discomp</a> with this Google account. Create a separate API key for Clerk.</p>
+      <p>This key gives access to your fleet and job results. Clerk stores it encrypted. You can revoke it in Discomp.</p>
+      <form method="post" action="/own"><label>Discomp API key <input name="key" type="password" autocomplete="off" required maxlength="51"></label>
+      <p><button class="btn" name="action" value="connect">Allow Clerk to run jobs on your machines</button></p></form></div>`,
+      );
+    const fleet = await fleetStatus(env, user, link);
+    const machines = fleet.nodes
+      .map((n) => {
+        const status = !n.online
+          ? "offline"
+          : eligible(n, env.DISCOMP_IMAGE!)
+            ? "online and ready"
+            : "online, waiting for capacity or guarded internet access";
+        return `<li>${esc(n.name)} is ${status}.</li>`;
+      })
+      .join("");
+    return render(
+      intro +
+        (machines
+          ? `<ul>${machines}</ul><a href="/own">Refresh status</a>`
+          : `<p><a class="btn" href="${esc(join)}">Connect a machine</a></p>`) +
+        disconnect,
+    );
+  } catch (error) {
+    const detail = error instanceof ClerkError ? error.message : "Cannot check your Discomp connection. Try again.";
+    return render(
+      `<p>${esc(detail)}</p><a href="/own">Try again</a>` + (request.method === "GET" ? disconnect : ""),
+      400,
+    );
+  }
+}

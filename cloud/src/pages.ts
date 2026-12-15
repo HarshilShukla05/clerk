@@ -48,7 +48,7 @@ ${d.redirectIsLoopback ? "<p><b>This sends access to an app on your computer.</b
   );
 }
 
-export function accountPage(base: string, user: User, plan: Plan, used: number, opts: { billingReady: boolean; flash?: string }): Response {
+export function accountPage(base: string, user: User, plan: Plan, used: number, opts: { own?: boolean; billingReady: boolean; flash?: string }): Response {
   const pct = Math.min(100, Math.round((used / plan.monthlyTranscripts) * 100));
   const upgrade =
     plan.id === "free"
@@ -63,6 +63,7 @@ export function accountPage(base: string, user: User, plan: Plan, used: number, 
 <p>${used} of ${plan.monthlyTranscripts} transcripts used this month</p><div class="bar"><i style="width:${pct}%"></i></div>
 <p class="mute">Videos up to ${Math.round(plan.maxDurationSec / 60)} min. The count resets on the 1st (UTC).</p></div>
 ${upgrade}
+${opts.own ? '<p><a class="btn ghost" href="/own">Run Clerk on your own computer, no limit</a></p>' : ''}
 <h2>Connect</h2><p>Connector URL: <span class="url">${esc(base)}/mcp</span>. See <a href="/">setup steps</a>.</p>
 <form method="post" action="/logout"><button class="btn ghost">Sign out</button></form>`,
   );
@@ -76,7 +77,7 @@ export function legal(kind: "privacy" | "terms"): Response {
   const body =
     kind === "privacy"
       ? `<h1>Privacy</h1><p>We store your Google account id, email, name and picture to run your account, and a log of the links you send (for limits, debugging and abuse prevention) for 30 days.</p>
-<p>Transcripts of public videos are cached and may be served to other users who send the same link. We do not sell data. Payments are handled by our payment provider. To delete your account, email us from your Google address.</p>`
+<p>Private Fleet results are cached only for your account. Disconnecting removes your encrypted Discomp key and private cache. Shared transcripts of public videos are cached and may be served to other users who send the same link. We do not sell data. Payments are handled by our payment provider. To delete your account, email us from your Google address.</p>`
       : `<h1>Terms</h1><p>Use Clerk only for content you have the right to access and process. You are responsible for how you use transcripts. The service is provided as is, without warranty. We may limit or end access for abuse.</p>`;
   return page(kind === "privacy" ? "Privacy" : "Terms", `${nav(false)}${body}`);
 }

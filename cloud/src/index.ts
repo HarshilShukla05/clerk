@@ -1,3 +1,5 @@
+import { ownPage } from "./own";
+import { enabled } from "./discomp";
 import OAuthProvider, { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
 import { accountSummary, getUser, upsertGoogleUser } from "./db";
 import type { Env, UserProps } from "./env";
@@ -108,11 +110,15 @@ const defaultHandler = {
         }
 
         // ---- Website sign-in ----
+        case "GET /own":
+        case "POST /own":
+          return ownPage(env, req);
         case "GET /login": {
           const verifier = newVerifier();
           const state = crypto.randomUUID();
           const exp = Math.floor(Date.now() / 1000) + 600;
-          const cookie = await sign(env, `${state}|${verifier}|${exp}`);
+          const next = url.searchParams.get("next") === "own" ? "own" : "account";
+          const cookie = await sign(env, `${state}|${verifier}|${exp}|${next}`);
           return new Response(null, {
             status: 302,
             headers: {
@@ -124,7 +130,7 @@ const defaultHandler = {
         case `GET ${WEB_CALLBACK}`: {
           const raw = readCookie(req, LOGIN_COOKIE);
           const v = raw ? await verify(env, raw) : null;
-          const [state, verifier, exp] = (v ?? "").split("|");
+          const [state, verifier, exp, next] = (v ?? "").split("|");
           if (!v || state !== url.searchParams.get("state") || Number(exp) * 1000 < Date.now()) {
             return message("Sign-in expired", "Start again from the sign-in page.");
           }
@@ -133,7 +139,7 @@ const defaultHandler = {
           const g = await exchangeGoogleCode(env, code, B + WEB_CALLBACK, verifier);
           const user = await upsertGoogleUser(env, g);
           ctx.waitUntil(recordEvent(env, user.isNew ? "signup" : "signin", user.id, "website"));
-          const h = new Headers({ Location: "/account" });
+          const h = new Headers({ Location: next === "own" ? "/own" : "/account" });
           h.append("Set-Cookie", await sessionCookie(env, user.id));
           h.append("Set-Cookie", `${LOGIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
           return new Response(null, { status: 302, headers: h });
@@ -146,7 +152,7 @@ const defaultHandler = {
           if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
           const a = await accountSummary(env, user);
           const flash = url.searchParams.get("upgraded") ? "Thanks! Your plan updates as soon as the payment is confirmed." : undefined;
-          return accountPage(B, user, a.plan, a.used, { billingReady: billingReady(env), flash });
+          return accountPage(B, user, a.plan, a.used, { billingReady: billingReady(env), own: enabled(env), flash });
         }
 
         // ---- Billing ----

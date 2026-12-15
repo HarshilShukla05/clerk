@@ -16,7 +16,10 @@ function cacheKey(id: string, opts: GetOptions) {
 
 export async function readCached(env: Env, key: string): Promise<Transcript | null> {
   const row = await env.DB.prepare(`SELECT body FROM transcript_bodies WHERE key = ?1`).bind(key).first<{ body: string }>();
-  return row ? (JSON.parse(row.body) as Transcript) : null;
+  if (!row) return null;
+  const cached = JSON.parse(row.body) as Transcript;
+  // Treat historical empty results as misses even before the D1 cleanup.
+  return typeof cached?.text === "string" && cached.text.trim() ? cached : null;
 }
 
 /** The service transcribes audio itself only with R2 (for audio parts) and Workers AI. */
@@ -153,13 +156,11 @@ export async function getTranscript(
       throw new ClerkError("NO_SPEECH", "The video has no captions and no audio track.");
     }
 
-    const k = key;
-    // An empty result (music with no words, silence) is not cached and not charged, so the
-    // next request tries again instead of getting the same nothing for free-plan quota.
+    // Use the normal failure path for every caller, including search and the Shortcut.
     if (!transcript.text.trim()) {
-      ctx.waitUntil(logRequest(env, { userId, url: url.toString(), key: k, cacheHit: false, ok: false, errorCode: "NO_SPEECH", ms: Date.now() - t0, nodeId }).catch(() => {}));
-      return { transcript, cacheHit: false };
+      throw new ClerkError("NO_SPEECH", "No words found in this video. Music can obscure the vocals. Your monthly limit hasn’t changed.");
     }
+    const k = key;
     ctx.waitUntil(
       Promise.all([
         env.DB.batch([

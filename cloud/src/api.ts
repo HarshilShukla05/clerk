@@ -71,7 +71,7 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
     return fail(
       "NOT_SIGNED_IN",
       req.headers.get("X-Clerk-App") === "1"
-        ? "Sign in to Clerk first (once), then share again."
+        ? "Sign in to Clerk first, then tap Get text."
         : "Missing or wrong API key. Create one at clerk.discomp.cloud/account.",
     );
 
@@ -90,7 +90,6 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
     try {
       const { transcript: t, cacheHit } = await getTranscript(env, ctx, userId, link, { lang });
       if (asText) {
-        if (!t.text.trim()) return fail("NO_SPEECH", "No words found in this video. If it is music, the singing may be too mixed in to hear.");
         return new Response(t.text, { headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" } });
       }
       return Response.json(

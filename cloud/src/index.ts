@@ -247,6 +247,27 @@ function provider(origin: string): OAuthProvider<Env> {
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    // HTTPS only on the public domain (the zone does not force it).
+    const u = new URL(req.url);
+    if (u.protocol === "http:" && env.PUBLIC_URL?.startsWith("https://")) {
+      u.protocol = "https:";
+      return Response.redirect(u.toString(), 301);
+    }
+    const res = await handle(req, env, ctx);
+    if (env.PUBLIC_URL?.startsWith("https://") && !res.headers.has("Strict-Transport-Security") && res.status !== 101) {
+      const out = new Response(res.body, res);
+      out.headers.set("Strict-Transport-Security", "max-age=31536000");
+      return out;
+    }
+    return res;
+  },
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(cleanup(env));
+  },
+} satisfies ExportedHandler<Env>;
+
+async function handle(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  {
     const blocked = await guard(req, env).catch((e) => {
       console.error("guard failed", e);
       return null;
@@ -254,8 +275,5 @@ export default {
     if (blocked) return blocked;
     const origin = (env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "");
     return provider(origin).fetch(req, env, ctx);
-  },
-  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(cleanup(env));
-  },
-} satisfies ExportedHandler<Env>;
+  }
+}

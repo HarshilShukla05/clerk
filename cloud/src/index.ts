@@ -43,12 +43,15 @@ const defaultHandler = {
       const app = await appRoute(req, env, url);
       if (app) return app;
       switch (`${req.method} ${url.pathname}`) {
+        case "HEAD /privacy":
         case "GET /privacy":
           return legal("privacy");
+        case "HEAD /terms":
         case "GET /terms":
           return legal("terms");
         case "GET /health":
           return new Response("ok");
+        case "HEAD /status":
         case "GET /status": {
           // Cached for 30 s, so a flood of status checks costs almost nothing.
           const cache = (caches as unknown as { default: Cache }).default;

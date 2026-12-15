@@ -192,3 +192,50 @@ it("charges the shared plan once for offline fallback and stores no private job"
   expect(requests).toHaveLength(0);
   expect(db.prepare("SELECT * FROM private_jobs").get()).toBeUndefined();
 });
+
+it("does not enable a pilot with only one setting", async () => {
+  const { env, api } = fixture();
+  const request = new Request(env.PUBLIC_URL + "/own");
+  for (const setting of ["DISCOMP_IMAGE", "DISCOMP_KEY_SECRET"]) {
+    const disabled = { ...env, [setting]: undefined };
+    expect((await ownPage(disabled, request)).status).toBe(503);
+    expect(await privateTranscript(disabled, user, "key", url, undefined, 600)).toBeNull();
+  }
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("offers installation only to a user with no enrolled machine and escapes the machine name", async () => {
+  const { env, api } = fixture({ ...node, name: "<b>Mac</b>", online: false });
+  await connect(env, user, token);
+  const cookie = (await sessionCookie(env, user.id)).split(";")[0];
+  const request = new Request(env.PUBLIC_URL + "/own", { headers: { cookie } });
+  const get = () => ownPage(env, request);
+  const offline = await get();
+  expect(offline.headers.get("cache-control")).toContain("no-store");
+  const html = await offline.text();
+  expect(html).toContain("&#60;b&#62;Mac&#60;/b&#62; is offline");
+  expect(html).not.toContain("Connect a machine");
+  expect(html).not.toContain(token);
+  api.mockResolvedValueOnce(Response.json({ fleet_id: fleetId, nodes: [] }));
+  expect(await (await get()).text()).toContain(
+    "https://discomp.cloud/join?app=clerk&#38;return=https://clerk.discomp.cloud/own",
+  );
+});
+
+it("cannot decrypt a link copied to a second account", async () => {
+  const { env, api, db } = fixture();
+  await connect(env, user, token);
+  db.exec("INSERT INTO discomp_links SELECT 'b',fleet_id,sealed_key FROM discomp_links WHERE user_id='a'");
+  await expect(privateTranscript(env, { id: "b", google_sub: "sub-b" }, "key", url, undefined, 600)).rejects.toThrow();
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+it("uses only one submission identity for concurrent requests", async () => {
+  const { env, requests, db } = fixture();
+  await connect(env, user, token);
+  const run = () => privateTranscript(env, user, "key", url, undefined, 600);
+  const responses = await Promise.all([run(), run(), run()]);
+  expect(responses.every((r) => r.transcript.text === "private words")).toBe(true);
+  expect(new Set(requests.map((job) => job.request_id)).size).toBe(1);
+  expect(db.prepare("SELECT count(*) AS n FROM private_jobs").get().n).toBe(1);
+});

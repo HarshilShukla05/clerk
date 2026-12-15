@@ -154,6 +154,12 @@ export async function getTranscript(
     }
 
     const k = key;
+    // An empty result (music with no words, silence) is not cached and not charged, so the
+    // next request tries again instead of getting the same nothing for free-plan quota.
+    if (!transcript.text.trim()) {
+      ctx.waitUntil(logRequest(env, { userId, url: url.toString(), key: k, cacheHit: false, ok: false, errorCode: "NO_SPEECH", ms: Date.now() - t0, nodeId }).catch(() => {}));
+      return { transcript, cacheHit: false };
+    }
     ctx.waitUntil(
       Promise.all([
         env.DB.batch([

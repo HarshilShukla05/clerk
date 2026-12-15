@@ -60,7 +60,10 @@ export function formatTranscript(
     head.push("", "## Caption / description", d);
   }
   let body = opts.timestamps ? withTimestamps(t.segments) : t.text;
-  if (!body.trim()) body = "(No speech found in this video.)";
+  if (!body.trim())
+    body =
+      "(No words found in this video. If it is music, the singing may be too mixed in with the music to hear. " +
+      "This did not count toward your monthly limit.)";
   const total = body.length;
   const max = opts.maxChars && opts.maxChars > 0 ? opts.maxChars : total;
   const part = body.slice(offset, offset + max);

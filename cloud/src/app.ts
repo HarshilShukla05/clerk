@@ -110,6 +110,7 @@ function run(shared){
   .then(function(r){return r.json().catch(function(){return{ok:false,code:"INTERNAL",message:"Unexpected answer from Clerk. Try again."}})})
   .then(function(j){
     if(!j.ok){status(j.message||"Something went wrong.","err");if(j.code==="NOT_SIGNED_IN")$("signin").hidden=false;if(document.hidden)notify("Clerk could not get this video",j.message||"");return}
+    if(!j.text||!j.text.trim()){show(j);status("No words found in this video. If it is music, the singing may be too mixed in to hear. This did not use your monthly limit.","err");return}
     save({url:j.url,title:j.title,text:j.text,at:Date.now()});show(j);pending=j.text;
     if(document.hidden){notify("Transcript ready","Tap to copy: "+(j.title||j.url));return}
     copy(j.text,copyBtn).then(function(ok){if(ok){pending=null;status("Copied to your clipboard. Paste it anywhere.","ok")}else status("Ready. Tap Copy.","")});
@@ -134,7 +135,8 @@ async function pageCsp(): Promise<string> {
     const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JS));
     const h = btoa(String.fromCharCode(...new Uint8Array(d)));
     csp =
-      `default-src 'none'; script-src 'sha256-${h}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; ` +
+      // static.cloudflareinsights.com: Cloudflare Web Analytics, which the zone injects.
+      `default-src 'none'; script-src 'sha256-${h}' https://static.cloudflareinsights.com; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; ` +
       "manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
   }
   return csp;

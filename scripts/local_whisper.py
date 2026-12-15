@@ -38,6 +38,34 @@ def preload_cuda_libs() -> None:
                 pass
 
 
+# Singing over music often fails the voice-activity filter, which then drops everything.
+# When the filtered pass finds no words, run again without the filter, and keep only the
+# pieces Whisper itself thinks are speech (so pure instrumentals do not produce invented text).
+NO_SPEECH_MAX = 0.6
+
+
+def _clean(segments, keep_all: bool):
+    out = []
+    for s in segments:
+        text = s.text.strip()
+        if not text or set(text) <= set("♪♫♬ .-"):
+            continue
+        if not keep_all and getattr(s, "no_speech_prob", 0) > NO_SPEECH_MAX:
+            continue
+        out.append({"start": round(s.start, 2), "end": round(s.end, 2), "text": text})
+    return out
+
+
+def transcribe_robust(model, path, lang):
+    """Returns (language, segments, retried_without_vad)."""
+    segments, info = model.transcribe(path, language=lang, vad_filter=True, condition_on_previous_text=False)
+    segs = _clean(segments, keep_all=True)
+    if segs:
+        return info.language, segs, False
+    segments, info = model.transcribe(path, language=lang, vad_filter=False, condition_on_previous_text=False)
+    return info.language, _clean(segments, keep_all=False), True
+
+
 def main() -> None:
     preload_cuda_libs()
     from faster_whisper import WhisperModel
@@ -55,14 +83,8 @@ def main() -> None:
             compute_type = "int8_float16"
     model = WhisperModel(model_name, device=device, compute_type=compute_type)
     print(f"faster-whisper: model={model_name} device={model.model.device} compute={compute_type}", file=sys.stderr)
-    segments, info = model.transcribe(audio, language=lang, vad_filter=True)
-    out = {
-        "language": info.language,
-        "segments": [
-            {"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()}
-            for s in segments
-        ],
-    }
+    language, segs, retried = transcribe_robust(model, audio, lang)
+    out = {"language": language, "segments": segs, "retried_without_vad": retried}
     json.dump(out, sys.stdout, ensure_ascii=False)
 
 

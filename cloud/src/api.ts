@@ -67,7 +67,13 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
 
   if (req.method === "OPTIONS") return new Response(null, { status: 405, headers: noStore });
   const userId = await caller(req, env, ctx);
-  if (!userId) return fail("NOT_SIGNED_IN", "Missing or wrong API key. Create one at clerk.discomp.cloud/account.");
+  if (!userId)
+    return fail(
+      "NOT_SIGNED_IN",
+      req.headers.get("X-Clerk-App") === "1"
+        ? "Sign in to Clerk first (once), then share again."
+        : "Missing or wrong API key. Create one at clerk.discomp.cloud/account.",
+    );
 
   if (path === "/api/me" && req.method === "GET") {
     const user = await getUser(env, userId);
@@ -84,7 +90,8 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
     try {
       const { transcript: t, cacheHit } = await getTranscript(env, ctx, userId, link, { lang });
       if (asText) {
-        return new Response(t.text || "(No speech found in this video.)", { headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" } });
+        if (!t.text.trim()) return fail("NO_SPEECH", "No words found in this video. If it is music, the singing may be too mixed in to hear.");
+        return new Response(t.text, { headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" } });
       }
       return Response.json(
         {

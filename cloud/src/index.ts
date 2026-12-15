@@ -8,6 +8,7 @@ import { clearSessionCookie, readCookie, sessionCookie, sessionUserId, sign, ver
 import { billingCheckout, billingWebhook, billingReady } from "./billing";
 import { adminDashboard } from "./admin";
 import { cleanup, guard, recordEvent } from "./guard";
+import { sitePage } from "./site";
 
 export { Dispatcher } from "./dispatcher";
 
@@ -32,6 +33,8 @@ const defaultHandler = {
     const url = new URL(req.url);
     const B = base(env, req);
     try {
+      const site = await sitePage(url.pathname, req.method);
+      if (site) return site;
       switch (`${req.method} ${url.pathname}`) {
         case "GET /privacy":
           return legal("privacy");

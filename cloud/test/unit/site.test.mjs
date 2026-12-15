@@ -1,19 +1,18 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const dir = new URL("../../../design/landing/", import.meta.url);
-const html = readFileSync(new URL("index.html", dir), "utf8");
-const headers = readFileSync(new URL("_headers", dir), "utf8");
+const html = readFileSync(new URL("../../../design/landing/index.html", import.meta.url), "utf8");
 
 describe("landing page", () => {
-  it("the CSP allows exactly the page's inline script (else the page JS stops working)", () => {
-    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-    expect(scripts).toHaveLength(1);
-    const hash = createHash("sha256").update(scripts[0]).digest("base64");
-    expect(headers).toContain(`'sha256-${hash}'`);
+  it("has exactly one inline script (the Worker allows it by hash, see src/site.ts)", () => {
+    expect([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]).toHaveLength(1);
+    expect(html).not.toMatch(/<script[^>]+src=/);
   });
   it("has the launch head tags", () => {
     for (const s of ['rel="canonical"', 'property="og:image"', 'name="twitter:card"', 'rel="icon"']) expect(html).toContain(s);
+  });
+  it("names only peeps the Worker serves", () => {
+    const served = ["cook", "creator", "dev", "gym", "host", "student", "mo-hero", "mo-paste", "mo-scroll", "mo-wait", "mo-win"];
+    for (const m of html.matchAll(/peeps\/([a-z-]+)\.svg/g)) expect(served).toContain(m[1]);
   });
 });

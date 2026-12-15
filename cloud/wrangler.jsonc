@@ -2,8 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "clerk",
   "main": "src/index.ts",
-  // The landing page is static (design/landing). Paths with no file there go to the Worker.
-  "assets": { "directory": "../design/landing", "not_found_handling": "none", "html_handling": "auto-trailing-slash" },
+  // The launch page (design/landing) is bundled into the Worker: see src/site.ts.
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html", "**/*.svg"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/*.png"], "fallthrough": true }
+  ],
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "observability": { "enabled": true },

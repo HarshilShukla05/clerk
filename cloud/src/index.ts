@@ -3,7 +3,7 @@ import { accountSummary, getUser, upsertGoogleUser } from "./db";
 import type { Env, UserProps } from "./env";
 import { exchangeGoogleCode, googleAuthorizeUrl, newVerifier } from "./google";
 import { handleMcp } from "./mcp";
-import { accountPage, consentPage, landing, legal, message, page, esc } from "./pages";
+import { accountPage, consentPage, legal, message, page, esc } from "./pages";
 import { clearSessionCookie, readCookie, sessionCookie, sessionUserId, sign, verify } from "./session";
 import { billingCheckout, billingWebhook, billingReady } from "./billing";
 import { adminDashboard } from "./admin";
@@ -33,8 +33,6 @@ const defaultHandler = {
     const B = base(env, req);
     try {
       switch (`${req.method} ${url.pathname}`) {
-        case "GET /":
-          return landing(B, !!(await sessionUserId(env, req)));
         case "GET /privacy":
           return legal("privacy");
         case "GET /terms":

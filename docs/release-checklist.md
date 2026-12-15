@@ -26,7 +26,7 @@ Results from 2026-12-15. "Live" means https://clerk.discomp.cloud with the trini
 | `/admin` without sign-in | 404 |
 | Node connect and upload without the node token | 401 |
 | OAuth metadata: issuer clerk.discomp.cloud, PKCE S256, registration endpoint | pass |
-| HTTP | 301 to HTTPS; HSTS one year |
+| HTTP | 301 to HTTPS (zone "Always Use HTTPS" on for all of discomp.cloud, plus a Worker redirect); HSTS one year |
 | Page CSP: one inline script by hash, Cloudflare Web Analytics allowed, no console errors | pass at 1440 px and 375 px |
 | "N nodes online" badge | "Live for Claude · 1 node online" |
 | trinity node: GPU Whisper `large-v3-turbo` on CUDA, int8_float16 | ready |

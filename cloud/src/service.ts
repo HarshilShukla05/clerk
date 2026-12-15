@@ -51,26 +51,25 @@ export async function getTranscript(
     if (!user) throw new ClerkError("NOT_SIGNED_IN", "Your account was not found. Reconnect the connector.");
     ctx.waitUntil(env.DB.prepare(`UPDATE users SET last_seen_at = ?1 WHERE id = ?2`).bind(Math.floor(Date.now() / 1000), userId).run().catch(() => {}));
     const acct = await accountSummary(env, user);
-    if (acct.left <= 0) {
-      throw new ClerkError(
-        "QUOTA",
-        `You used all ${acct.plan.monthlyTranscripts} transcripts of the ${acct.plan.name} plan this month.` +
-          (acct.plan.id === "free" ? ` Upgrade at ${publicUrl(env)}/account` : " The limit resets on the 1st (UTC)."),
-      );
-    }
-
     const cid = canonicalId(url);
     key = await cacheKey(cid, opts);
+    // Cached videos are free and do not count toward the daily limit.
     const cached = await readCached(env, key);
     if (cached) {
       ctx.waitUntil(
         Promise.all([
-          addUsage(env, userId, 0),
           env.DB.prepare(`UPDATE transcripts SET hits = hits + 1 WHERE key = ?1`).bind(key).run(),
           logRequest(env, { userId, url: url.toString(), key, cacheHit: true, ok: true, ms: Date.now() - t0 }),
         ]),
       );
       return { transcript: cached, cacheHit: true };
+    }
+    if (acct.left <= 0) {
+      throw new ClerkError(
+        "QUOTA",
+        `You used today's ${acct.plan.dailyTranscripts} new videos. Clerk runs on one consumer GPU, so each person gets ` +
+          `${acct.plan.dailyTranscripts} a day. Videos someone already asked for still work. The limit resets at 00:00 UTC.`,
+      );
     }
 
     // A link we already know is too long for this plan is refused without a fetch.
@@ -173,11 +172,11 @@ export async function getTranscript(
   }
 }
 
-function tooLongError(seconds: number, max: number, plan: string): ClerkError {
+function tooLongError(seconds: number, max: number, _plan?: string): ClerkError {
   return new ClerkError(
     "TOO_LONG",
-    `The video is ${Math.round(seconds / 60)} min. Your plan allows up to ${Math.round(max / 60)} min.` +
-      (plan === "free" ? " Pro allows up to 3 hours." : ""),
+    `The video is ${Math.round(seconds / 60)} min. Clerk takes videos up to ${Math.round(max / 60)} min.` +
+      " Clerk runs on one consumer GPU, so longer videos are not supported yet."
   );
 }
 

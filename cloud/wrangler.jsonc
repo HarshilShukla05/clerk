@@ -12,8 +12,7 @@
     // Public URL of this Worker. Change it when a custom domain is added.
     "PUBLIC_URL": "https://clerk.discomp.cloud",
     // Google OAuth client ID (public). Its secret is the OAUTH_CLIENT_SECRET secret.
-    "OAUTH_CLIENT_ID": "1076098912993-mn16qhmr0onlsc9ca0aj3fmf107gqdl1.apps.googleusercontent.com",
-    "DODO_ENV": "test_mode"
+    "OAUTH_CLIENT_ID": "1076098912993-mn16qhmr0onlsc9ca0aj3fmf107gqdl1.apps.googleusercontent.com"
   },
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "f2b8b3c2bcc1468c92ff2b03cd43d770" }],
   "d1_databases": [{ "binding": "DB", "database_name": "clerk", "database_id": "9058499f-1865-4748-ac88-3e03503b5183", "migrations_dir": "migrations" }],
@@ -29,5 +28,5 @@
   // Daily clean-up of old request logs (src/guard.ts cleanup).
   "triggers": { "crons": ["17 3 * * *"] }
   // Secrets (wrangler secret put): ADMIN_EMAILS, OAUTH_CLIENT_SECRET, SESSION_SECRET,
-  // NODE_TOKEN, DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_PRODUCT_ID
+  // NODE_TOKEN
 }

@@ -86,7 +86,7 @@ export function buildMcpServer(env: Env, ctx: ExecutionContext, props: UserProps
     "account_status",
     {
       title: "Clerk account status",
-      description: "Show the user's Clerk plan, transcripts used this month, and how to upgrade.",
+      description: "Show the user's Clerk limits and how many new videos they used today.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true },
     },
@@ -96,9 +96,9 @@ export function buildMcpServer(env: Env, ctx: ExecutionContext, props: UserProps
       const a = await accountSummary(env, user);
       const text = [
         `Signed in as ${user.email}`,
-        `Plan: ${a.plan.name} — ${a.used} of ${a.plan.monthlyTranscripts} transcripts used this month (${a.left} left).`,
-        `Longest video: ${Math.round(a.plan.maxDurationSec / 60)} min.`,
-        a.plan.id === "free" ? `Upgrade: ${publicUrl(env)}/account` : `Manage: ${publicUrl(env)}/account`,
+        `Clerk is free. Today: ${a.used} of ${a.plan.dailyTranscripts} new videos used (${a.left} left). Cached videos do not count.`,
+        `Longest video: ${Math.round(a.plan.maxDurationSec / 60)} min. The daily limit resets at 00:00 UTC.`,
+        `Account: ${publicUrl(env)}/account`,
       ].join("\n");
       return { content: [{ type: "text", text }] };
     },

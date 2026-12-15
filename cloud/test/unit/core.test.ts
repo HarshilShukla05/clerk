@@ -88,14 +88,12 @@ describe("format", () => {
 });
 
 describe("plans", () => {
-  it("falls back to free when pro has expired", () => {
-    const past = Math.floor(Date.now() / 1000) - 10;
-    expect(planFor("pro", past).id).toBe("free");
-    expect(planFor("pro", past + 3600).id).toBe("pro");
-    expect(planFor(null).id).toBe("free");
+  it("everyone is on the free plan", () => {
+    expect(planFor("pro", null).id).toBe("free");
+    expect(planFor(null).dailyTranscripts).toBe(30);
   });
-  it("uses UTC months", () => {
-    expect(currentPeriod(new Date("2026-12-31T23:59:59Z"))).toBe("2026-12");
+  it("uses UTC days", () => {
+    expect(currentPeriod(new Date("2026-12-31T23:59:59Z"))).toBe("2026-12-31");
   });
 });
 

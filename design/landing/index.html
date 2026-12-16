@@ -3,23 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clerk — Saw it in a reel? Get every word.</title>
-<meta name="description" content="Paste any Instagram reel, YouTube Short or video link into Claude. Clerk hands it the full transcript in seconds. 25 free a month.">
-<meta property="og:title" content="Clerk — stop rewatching reels. Paste the link, get every word.">
-<meta property="og:description" content="A connector for Claude that turns any Instagram reel, YouTube Short or video link into text in seconds.">
+<title>Clerk | Video transcripts in your browser or Claude</title>
+<meta name="description" content="Paste an Instagram Reel, YouTube Short or X video link to get a transcript you can copy. Use Clerk in your browser or in Claude. 25 free transcripts a month.">
+<meta property="og:title" content="Clerk — Don't rewatch it. Read it.">
+<meta property="og:description" content="Turn public Instagram Reels, YouTube Shorts and X videos into text in your browser or in Claude.">
 <meta property="og:url" content="https://clerk.discomp.cloud/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Clerk">
 <meta property="og:image" content="https://clerk.discomp.cloud/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Mo holding a phone, next to the line: Saw it in a reel? Get every word.">
+<meta property="og:image:alt" content="Mo holding a phone, next to the Clerk headline.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Clerk — Saw it in a reel? Get every word.">
-<meta name="twitter:description" content="A connector for Claude that turns any Instagram reel, YouTube Short or video link into text in seconds.">
+<meta name="twitter:title" content="Clerk — Don't rewatch it. Read it.">
+<meta name="twitter:description" content="Turn public Instagram Reels, YouTube Shorts and X videos into text in your browser or in Claude.">
 <meta name="twitter:image" content="https://clerk.discomp.cloud/og.png">
 <link rel="canonical" href="https://clerk.discomp.cloud/">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="512x512">
 <meta name="theme-color" content="#F3EEE4">
-<meta name="theme-color" content="#F3EEE4">
+<link rel="alternate" type="text/plain" href="https://clerk.discomp.cloud/llms.txt" title="llms.txt">
+<!--JSONLD-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Caveat:wght@500;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -42,7 +44,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;o
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.27 0 0 0 0 0.2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 a{color:inherit}
 img{display:block;max-width:100%}
-.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.wrap{max-width:clamp(1180px,72vw,1400px);margin:0 auto;padding:0 clamp(18px,3vw,32px)}
 .hand{font-family:var(--hand);font-weight:700}
 .mark{background:linear-gradient(transparent 58%,var(--mark) 58%,var(--mark) 92%,transparent 92%);padding:0 .08em}
 .btn{display:inline-flex;align-items:center;gap:8px;font:600 15px/1 var(--body);padding:13px 18px;border-radius:12px;border:var(--b);background:var(--ink);color:var(--white);text-decoration:none;cursor:pointer;box-shadow:3px 3px 0 var(--hot);transition:transform .12s,box-shadow .12s}
@@ -68,9 +70,11 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;height:6
 
 /* ───────── HERO ───────── */
 .hero{padding:44px 0 40px}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:40px;align-items:center}
-h1{font:800 clamp(46px,6.3vw,96px)/.92 var(--display);letter-spacing:-.038em;margin:22px 0 24px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:clamp(24px,4vw,56px);align-items:center}
+h1{font:800 clamp(30px,13.7cqw,100px)/.92 var(--display);letter-spacing:-.038em;margin:22px 0 24px}
 h1 .l1,h1 .l2{display:block;white-space:nowrap}
+h1 .l2{color:var(--white);-webkit-text-stroke:.045em var(--ink);paint-order:stroke fill;text-shadow:.05em .055em 0 var(--ink);letter-spacing:.005em;margin-top:.04em}
+.hero-copy{container-type:inline-size;min-width:0}
 .sub{font-size:clamp(17px,1.6vw,20px);color:var(--mute);max-width:31em;margin:0 0 28px}
 .sub b{color:var(--ink);font-weight:600}
 .copybox{display:flex;align-items:center;gap:6px;max-width:520px;background:var(--white);border:var(--b);border-radius:16px;padding:7px 7px 7px 16px;box-shadow:var(--shadow)}
@@ -81,33 +85,32 @@ h1 .l1,h1 .l2{display:block;white-space:nowrap}
 .under b{color:var(--ink)}
 .under span::before{content:"✓";margin-right:6px;font-weight:700;color:var(--hot)}
 
-.stage{position:relative;aspect-ratio:1/1.02;max-width:560px;justify-self:center;width:100%}
-.blob{position:absolute;left:12%;right:6%;top:18%;bottom:0;background:var(--hot);border:var(--b);border-radius:48% 52% 44% 56%/58% 50% 50% 42%;animation:morph 12s ease-in-out infinite}
-.stage .mo{position:absolute;left:10%;bottom:0;width:82%;z-index:2;filter:drop-shadow(0 0 0 transparent)}
-.reel{position:absolute;z-index:3;left:-4%;top:8%;width:27%;aspect-ratio:9/16;border:var(--b);border-radius:18px;overflow:hidden;transform:rotate(-8deg);box-shadow:var(--shadow);background:#222;animation:bob 5s ease-in-out infinite}
-.reel .vid{position:absolute;inset:0;background:
-  radial-gradient(60% 40% at 30% 30%,#ffd36b 0,transparent 70%),
-  radial-gradient(70% 50% at 80% 75%,#ff7aa8 0,transparent 70%),
-  linear-gradient(160deg,#5b3cff,#ff4a1c)}
-.reel .face{position:absolute;left:50%;top:40%;width:44%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#fff3;border:2px solid #fff8}
-.reel .cap{position:absolute;left:8%;right:8%;bottom:16%;color:#fff;font:700 clamp(9px,1vw,12px)/1.2 var(--body);text-shadow:0 1px 2px #0006}
-.reel .bar{position:absolute;left:8%;right:8%;bottom:9%;height:3px;border-radius:9px;background:#fff5}
-.reel .bar i{display:block;height:100%;width:0;background:#fff;border-radius:9px;animation:play 5s linear infinite}
-.reel .side{position:absolute;right:6%;bottom:26%;display:grid;gap:8px;color:#fff;font-size:12px;text-align:center}
-.reel .play{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:0;height:0;border-left:16px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent;opacity:.9}
-.paper{position:absolute;z-index:4;right:-7%;top:38%;width:42%;background:var(--white);border:var(--b);border-radius:12px;box-shadow:var(--shadow);transform:rotate(4deg);padding:12px 14px 14px;font:13px/1.5 var(--mono)}
-.paper header{display:flex;justify-content:space-between;align-items:center;font:600 11px/1 var(--mono);color:var(--mute);border-bottom:1.5px dashed #0003;padding-bottom:8px;margin-bottom:8px}
-.paper header b{color:var(--hot)}
-.paper .txt{min-height:7.5em}
-.paper .txt::after{content:"";display:inline-block;width:7px;height:14px;background:var(--ink);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
-.arrow{position:absolute;z-index:5;left:17%;top:1%;width:80%;overflow:visible}
-.arrow path{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.note{position:absolute;z-index:5;font:700 24px/1 var(--hand);transform:rotate(-4deg);white-space:nowrap}
-.note.n1{left:36%;top:-9%}
-.note.n2{right:-1%;bottom:12%;transform:rotate(-6deg);background:var(--mark);padding:6px 10px;border:2px solid var(--ink);border-radius:6px}
-.spin{position:absolute;z-index:6;left:-3%;bottom:10%;width:23%;aspect-ratio:1}
+.stage{position:relative;aspect-ratio:1/1;max-width:560px;justify-self:center;width:100%;container-type:inline-size}
+.frame{position:absolute;margin:0;width:55%;height:80%;border:var(--b);border-radius:18px;overflow:hidden;box-shadow:var(--shadow);background:var(--fbg)}
+.frame::before{content:"";position:absolute;inset:0;background:radial-gradient(#0000001c 1.1px,transparent 1.7px) 0 0/9px 9px}
+.frame img{position:absolute;left:-12%;bottom:-13%;width:118%;max-width:none}
+.frame.before{left:0;top:2%;--fbg:#DCD4C4;transform:rotate(-3deg)}
+.frame.after{right:0;top:17%;--fbg:var(--hot);transform:rotate(2.5deg);z-index:2}
+.frame .label{position:absolute;top:4%;left:5%;z-index:3;font:600 clamp(10px,2.1cqw,12px)/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;background:var(--white);border:2px solid var(--ink);padding:.55em .8em;border-radius:99px}
+.frame.after .label{background:var(--ink);color:var(--white)}
+.sticky{position:absolute;z-index:3;top:11%;left:30%;width:50%;background:var(--mark);border:2px solid var(--ink);padding:.4em .55em .5em;font:700 clamp(14px,3.5cqw,20px)/1.02 var(--hand);transform:rotate(5deg);box-shadow:3px 3px 0 var(--ink)}
+.replay{position:absolute;z-index:3;left:4%;top:50%;width:30%;aspect-ratio:1;border-radius:50%;background:var(--white);border:var(--b);display:grid;place-content:center;text-align:center;transform:rotate(-10deg);box-shadow:3px 3px 0 var(--ink)}
+.replay b{font:800 clamp(18px,5cqw,30px)/.9 var(--display);letter-spacing:-.04em;color:var(--hot)}
+.replay small{font:600 clamp(7px,1.6cqw,9.5px)/1.1 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.replay svg{width:42%;margin:0 auto 2px;animation:rot 2.4s linear infinite reverse}
+.scrub{position:absolute;z-index:3;left:5%;right:21%;bottom:4%;display:flex;align-items:center;gap:8px;background:var(--white);border:2px solid var(--ink);border-radius:10px;padding:.55em .7em;font:600 clamp(9px,1.9cqw,11px)/1 var(--mono)}
+.scrub .pz{display:flex;gap:3px}.scrub .pz i{width:3.5px;height:11px;background:var(--ink);border-radius:2px}
+.scrub .tr{flex:1;height:4px;border-radius:9px;background:#0002;position:relative}
+.scrub .tr i{position:absolute;left:0;top:0;bottom:0;width:33%;background:var(--hot);border-radius:9px}
+.scrub .tr i::after{content:"";position:absolute;right:-5px;top:-4px;width:12px;height:12px;border-radius:99px;background:var(--hot);border:2px solid var(--ink)}
+.paper{position:absolute;z-index:3;left:6%;right:-3%;bottom:5%;background:var(--white);border:var(--b);border-radius:12px;box-shadow:var(--shadow);transform:rotate(-2deg);padding:.8em .9em .9em;font:clamp(11px,2.3cqw,12.5px)/1.5 var(--mono)}
+.paper header{display:flex;justify-content:space-between;align-items:center;font:600 .9em/1 var(--mono);color:var(--mute);border-bottom:1.5px dashed #0003;padding-bottom:.6em;margin-bottom:.6em}
+.paper header b{color:#1a9e5a}
+.paper .txt{min-height:6em}
+.paper .txt::after{content:"";display:inline-block;width:.55em;height:1.1em;background:var(--ink);vertical-align:-.2em;margin-left:2px;animation:blink 1s steps(1) infinite}
+.spin{position:absolute;z-index:4;right:-4%;top:4%;width:22%;aspect-ratio:1}
 .spin svg{width:100%;height:100%;animation:rot 14s linear infinite}
-.spin b{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(16px,2vw,22px)/1 var(--display)}
+.spin b{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(15px,4cqw,22px)/1 var(--display)}
 
 /* ───────── MARQUEE ───────── */
 .marquee{background:var(--ink);color:var(--paper);transform:rotate(-1.6deg);margin:40px -20px 0;border-block:var(--b);overflow:hidden;padding:16px 0}
@@ -118,21 +121,21 @@ h1 .l1,h1 .l2{display:block;white-space:nowrap}
 /* ───────── STORY ───────── */
 section{padding:110px 0}
 .story-head{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;margin-bottom:46px}
-.panels{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
-.panel{position:relative;background:var(--white);border:var(--b);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;opacity:0;transform:translateY(30px) rotate(var(--r,0deg));transition:opacity .6s,transform .7s cubic-bezier(.2,.9,.2,1.2)}
+.panels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.panel{container-type:inline-size;position:relative;background:var(--white);border:var(--b);border-radius:6px;box-shadow:var(--shadow);overflow:hidden;opacity:0;transform:translateY(30px) rotate(var(--r,0deg));transition:opacity .6s,transform .7s cubic-bezier(.2,.9,.2,1.2)}
 .panel.in{opacity:1;transform:translateY(0) rotate(var(--r,0deg))}
 .panel:nth-child(1){--r:-1.2deg}.panel:nth-child(2){--r:.8deg;transition-delay:.12s}.panel:nth-child(3){--r:-.6deg;transition-delay:.24s}.panel:nth-child(4){--r:1.3deg;transition-delay:.36s}
 .panel .scene{position:relative;aspect-ratio:4/5;background:var(--bg,var(--sky));border-bottom:var(--b);overflow:hidden}
 .panel .scene img{position:absolute;right:-14%;bottom:-16%;width:92%}
 .panel .num{position:absolute;top:10px;left:10px;z-index:3;width:30px;height:30px;display:grid;place-items:center;background:var(--ink);color:var(--white);border-radius:99px;font:700 14px/1 var(--mono)}
 .panel .time{position:absolute;top:12px;right:12px;z-index:3;font:600 12px/1 var(--mono);background:var(--white);border:2px solid var(--ink);padding:5px 8px;border-radius:7px}
-.bubble{position:absolute;z-index:3;left:6%;top:16%;max-width:58%;background:var(--white);border:var(--b);border-radius:16px;padding:8px 11px;font:700 19px/1.05 var(--hand)}
+.bubble{position:absolute;z-index:3;left:6%;top:16%;max-width:60%;background:var(--white);border:var(--b);border-radius:16px;padding:.4em .55em;font:700 clamp(15px,7cqw,21px)/1.05 var(--hand)}
 .bubble::after{content:"";position:absolute;left:auto;right:22px;bottom:-12px;width:18px;height:18px;background:var(--white);border-right:var(--b);border-bottom:var(--b);transform:rotate(45deg) skew(10deg,10deg)}
-.bubble code{font:600 12px/1.2 var(--mono);background:var(--paper2);padding:2px 5px;border-radius:5px;display:inline-block;margin-top:3px}
+.bubble code{font:600 clamp(9.5px,4.2cqw,12px)/1.2 var(--mono);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;background:var(--paper2);padding:2px 5px;border-radius:5px;display:inline-block;margin-top:3px}
 .bubble.think{border-radius:40px}
 .dots i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:9px;background:var(--ink);animation:jump 1s infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
-.panel p{margin:0;padding:14px 16px 16px;font:700 25px/1.05 var(--hand)}
+.panel p{margin:0;padding:6cqw 6.5cqw 7cqw;font:700 clamp(20px,9.6cqw,27px)/1.05 var(--hand)}
 .panel p small{display:block;font:400 14px/1.4 var(--body);color:var(--mute);margin-top:6px}
 .burst{position:absolute;z-index:2;left:8%;top:52%;width:26%;animation:pulse 1.6s ease-in-out infinite}
 
@@ -147,16 +150,25 @@ section{padding:110px 0}
 .tab .av img{width:170%;max-width:none;margin:-4% 0 0 -30%}
 .tab[aria-selected=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
 .tab .prog{display:none}
-.show{display:grid;grid-template-columns:.85fr 1.15fr;gap:24px;align-items:stretch}
-.who{position:relative;border:var(--b);border-color:var(--paper);border-radius:22px;background:var(--c,var(--sky));overflow:hidden;min-height:440px;transition:background .4s}
-.who img.peep{position:absolute;bottom:-4%;left:8%;width:84%;transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.2,1.2)}
-.who.swap img.peep{opacity:0;transform:translateY(24px)}
-.who .card{position:absolute;bottom:18px;left:18px;right:18px;z-index:2;display:flex;gap:12px;align-items:center;background:var(--white);color:var(--ink);border:var(--b);border-radius:14px;padding:10px 12px;box-shadow:var(--shadow)}
-.who .thumb{width:40px;height:56px;border-radius:8px;border:2px solid var(--ink);background:linear-gradient(160deg,var(--c2,#5b3cff),var(--hot));flex:none;position:relative}
+.show{display:grid;grid-template-columns:.85fr 1.15fr;gap:24px;align-items:start}
+.who{position:relative;aspect-ratio:4/5;border:var(--b);border-color:var(--paper);border-radius:22px;background:var(--c,var(--sky));overflow:hidden;transition:background .4s;container-type:inline-size}
+.who::before{content:"";position:absolute;inset:0;background:radial-gradient(#00000018 1.2px,transparent 1.8px) 0 0/10px 10px}
+.who .scene{position:absolute;inset:0;transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.2,1.2)}
+.who.swap .scene{opacity:0;transform:translateY(16px)}
+.who .props{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.who img.peep{position:absolute;bottom:-6%;left:11%;width:78%}
+.props .k{stroke:#141414;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.props text{font-family:var(--mono)}
+.ptitle{position:absolute;z-index:2;top:5%;left:6%;margin:0;font:800 11.5cqw/.9 var(--display);letter-spacing:-.04em;color:var(--ink)}
+.ptitle span{display:block}
+.ptitle span+span{color:var(--white);-webkit-text-stroke:.09em var(--ink);paint-order:stroke fill;text-shadow:.05em .06em 0 var(--ink)}
+.who .card{position:absolute;bottom:4%;left:4%;right:4%;z-index:3;display:flex;gap:3cqw;align-items:center;background:var(--white);color:var(--ink);border:var(--b);border-radius:14px;padding:2.4cqw 3cqw;box-shadow:var(--shadow)}
+.who .thumb{width:clamp(28px,8cqw,38px);aspect-ratio:36/50;border-radius:8px;border:2px solid var(--ink);background:linear-gradient(160deg,var(--c2,#5b3cff),var(--hot));flex:none;position:relative}
 .who .thumb::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-35%,-50%);border-left:10px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent}
-.who .card b{display:block;font:700 15px/1.25 var(--body)}
-.who .card small{font:500 12px/1.2 var(--mono);color:var(--mute)}
-.who .name{position:absolute;right:18px;top:18px;z-index:2;font:700 30px/1 var(--hand);color:var(--ink);background:var(--white);border:var(--b);padding:4px 12px;border-radius:10px;transform:rotate(-4deg)}
+.who .card b{display:block;font:700 clamp(12.5px,3.4cqw,15px)/1.25 var(--body)}
+.who .card small{font:500 clamp(10.5px,2.7cqw,12px)/1.2 var(--mono);color:var(--mute)}
+.who .name{position:absolute;right:5%;top:5%;z-index:3;font:700 clamp(22px,6.5cqw,30px)/1 var(--hand);color:var(--ink);background:var(--white);border:var(--b);padding:4px 12px;border-radius:10px;transform:rotate(-4deg)}
+.chat{align-self:stretch}
 .chat{background:var(--white);color:var(--ink);border:var(--b);border-color:var(--paper);border-radius:22px;display:flex;flex-direction:column;min-height:440px;overflow:hidden}
 .chat .top{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1.5px solid #0001;font:600 14px/1 var(--body)}
 .chat .top .sticker{font-size:12px;padding:6px 10px;background:var(--mark)}
@@ -177,22 +189,23 @@ section{padding:110px 0}
 .chat .input{margin:0 14px 14px;border:2px solid #0002;border-radius:14px;padding:12px 14px;color:#0006;font-size:14px;display:flex;justify-content:space-between}
 
 /* ───────── CONNECT ───────── */
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:46px;counter-reset:s}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:46px;counter-reset:s}
 .step{position:relative;background:var(--white);border:var(--b);border-radius:18px;padding:26px 24px 24px;box-shadow:var(--shadow)}
-.step::before{counter-increment:s;content:counter(s);position:absolute;top:-30px;right:18px;font:800 96px/1 var(--display);color:var(--paper);-webkit-text-stroke:2.5px var(--ink);letter-spacing:-.05em}
-.step h3{font:700 24px/1.1 var(--display);letter-spacing:-.02em;margin:0 0 8px}
+.step{min-width:0}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:-.3em;right:.2em;font:800 clamp(72px,8vw,96px)/1 var(--display);color:var(--paper);-webkit-text-stroke:2.5px var(--ink);letter-spacing:-.05em}
+.step h3{font:700 clamp(21px,2vw,24px)/1.1 var(--display);letter-spacing:-.02em;margin:0 0 8px;padding-right:clamp(56px,6vw,72px)}
 .step p{margin:0;color:var(--mute);font-size:15.5px}
 .step .copybox{box-shadow:none;margin-top:16px;padding:5px 5px 5px 12px}
 .step .copybox code{font-size:13px}
 .step .copybox .btn{padding:9px 12px;font-size:14px}
 .kbd{font:500 13px var(--mono);background:var(--paper2);border:1.5px solid #0002;border-bottom-width:3px;padding:1px 6px;border-radius:6px;color:var(--ink);white-space:nowrap}
-.cli{margin-top:26px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:15px;color:var(--mute)}
-.cli code{font:500 14px var(--mono);background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:10px;cursor:pointer;position:relative}
-.cli code:hover::after{content:"click to copy";position:absolute;top:-28px;left:0;font:700 18px var(--hand);color:var(--ink)}
+.more-ways{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 28px;font-size:15px}
+.more-ways a{font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.more-ways a:hover{color:var(--hot)}
 
 /* ───────── PRICING ───────── */
 .pricing{background:var(--paper2);border-block:var(--b)}
-.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:120px;align-items:stretch}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:120px;align-items:stretch}
 .plan{position:relative;display:flex;flex-direction:column;background:var(--white);border:var(--b);border-radius:20px;padding:26px 24px 24px;box-shadow:var(--shadow)}
 .plan h3{margin:0;font:700 15px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase}
 .plan .price{font:800 64px/1 var(--display);letter-spacing:-.05em;margin:18px 0 4px}
@@ -225,11 +238,11 @@ details p{margin:12px 0 0;color:var(--mute);max-width:44em}
 
 /* ───────── END ───────── */
 .end{padding:120px 0 0;text-align:center;overflow:hidden}
-.end h2{font-size:clamp(48px,8.4vw,128px);margin:0 auto 26px;max-width:11ch}
+.end h2{font-size:clamp(38px,6vw + 20px,128px);margin:0 auto 26px;max-width:11ch}
 .end .lede{margin:0 auto 32px}
 .end .copybox{margin:0 auto}
-.crowd{display:flex;justify-content:center;align-items:flex-end;margin-top:70px;gap:0}
-.crowd img{width:clamp(96px,14vw,190px);margin:0 -1.6vw;transition:transform .25s cubic-bezier(.2,.9,.2,1.4);transform-origin:bottom}
+.crowd{display:flex;justify-content:center;align-items:flex-end;margin-top:clamp(40px,6vw,70px);gap:0;max-width:1300px;margin-inline:auto}
+.crowd img{flex:1 1 0;min-width:0;max-width:190px;margin:0 -1.2%;transition:transform .25s cubic-bezier(.2,.9,.2,1.4);transform-origin:bottom}
 .crowd img:hover{transform:translateY(-14px) rotate(-3deg)}
 footer{background:var(--ink);color:#bdb6a8;border-top:var(--b);position:relative;z-index:2}
 footer .big{font:800 clamp(90px,24vw,330px)/.78 var(--display);letter-spacing:-.07em;color:transparent;-webkit-text-stroke:2px #ffffff55;text-align:center;padding-top:34px;user-select:none}
@@ -253,7 +266,7 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
   .stage{max-width:520px}
   .panels{grid-template-columns:repeat(2,1fr)}
   .show{grid-template-columns:1fr}
-  .who{min-height:380px}
+  .who{max-width:480px;width:100%;margin:0 auto}
   .steps,.plans{grid-template-columns:1fr}
   .plans{gap:44px}
   .plan.byo{transform:none}
@@ -265,14 +278,10 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
   .wrap{padding:0 18px}
   section{padding:80px 0}
   .panels{grid-template-columns:1fr}
-  .note{font-size:19px}
   .tab span:not(.av){display:none}.tab{padding:4px}.tab .av{width:46px;height:46px}
   .crowd img:nth-child(n+6){display:none}
   .copybox code{font-size:13px}
-  .stage{width:86%;margin:16px auto 0}
-  .paper{font-size:11.5px}
-  .note.n2{font-size:17px;right:-8%}
-  .who{min-height:340px}
+  .stage{margin:12px auto 0}
 }
 </style>
 </head>
@@ -294,37 +303,37 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
 
 <!-- ───────── HERO ───────── -->
 <header class="hero"><div class="wrap">
-  <div>
+  <div class="hero-copy">
     <span class="sticker"><i class="dot"></i> <span id="live">A connector for Claude</span></span>
-    <h1><span class="l1">Saw it in a reel?</span>
-      <span class="l2">Get every word.</span>
+    <h1><span class="l1">Don't rewatch it.</span>
+      <span class="l2">Read it.</span>
     </h1>
-    <p class="sub">Paste any <b>Instagram reel, YouTube Short or X video</b> link into Claude. Clerk hands it the full transcript in seconds, ready to summarize, quote, or drop straight into the project you're already building.</p>
-    <div class="copybox">
+    <p class="sub">Copy the transcript of an <a href="/guides/instagram-reel-transcript"><b>Instagram Reel</b></a> or <a href="/guides/youtube-shorts-transcript"><b>YouTube video</b></a> from a link. Or add Clerk to Claude and ask about a Reel, Short or X video in your chat.</p>
+    <div class="copybox" data-nosnippet>
       <code>https://clerk.discomp.cloud/mcp</code>
       <button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy URL</button>
     </div>
     <div class="under"><span><b>25 free</b> a month</span><span>No card</span><span>Nothing to install</span></div>
   </div>
 
-  <div class="stage" aria-label="Illustration: Mo holds his phone. A reel turns into a transcript.">
-    <div class="blob"></div>
-    <div class="reel" aria-hidden="true">
-      <div class="vid"></div><div class="face"></div><div class="play"></div>
-      <div class="side"><span>♥<br>48k</span><span>✈</span></div>
-      <div class="cap">the 3-line hook that got me 2M views 🧵</div>
-      <div class="bar"><i></i></div>
-    </div>
-    <svg class="arrow" viewBox="0 0 200 100" aria-hidden="true"><path d="M5 20 C 50 -25, 160 -25, 181 84" stroke-dasharray="6 7"/><path d="M171 72 L181 87 L190 71"/></svg>
-    <span class="note n1 hand">reel in → text out</span>
-    <div class="paper" aria-hidden="true">
-      <header><span>transcript.txt</span><b>0:42</b></header>
-      <div class="txt" id="typer"></div>
-    </div>
-    <img class="mo" src="peeps/mo-hero.svg" alt="">
-    <span class="note n2 hand">this is Mo. Mo doesn't rewatch.</span>
+  <div class="stage" aria-label="Before: Mo rewatches a reel six times and still misses what was said. With Clerk: the full transcript is in his chat.">
+    <figure class="frame before" aria-hidden="true">
+      <span class="label">Before</span>
+      <div class="sticky">wait… what did she say at 0:14??</div>
+      <img src="peeps/mo-stuck.svg" alt="">
+      <div class="replay"><svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg><b>×6</b><small>replays</small></div>
+      <div class="scrub"><span class="pz"><i></i><i></i></span><span class="tr"><i></i></span><span>0:14 / 0:42</span></div>
+    </figure>
+    <figure class="frame after" aria-hidden="true">
+      <span class="label">With Clerk</span>
+      <img src="peeps/mo-win.svg" alt="">
+      <div class="paper">
+        <header><span>transcript.txt</span><b>✓ every word</b></header>
+        <div class="txt" id="typer"></div>
+      </div>
+    </figure>
     <div class="spin" aria-hidden="true">
-      <svg viewBox="0 0 100 100"><defs><path id="c" d="M50 50 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0"/></defs><circle cx="50" cy="50" r="49" fill="#FFE14A" stroke="#141414" stroke-width="2.5"/><text font-family="Geist Mono, monospace" font-size="10.5" font-weight="600" letter-spacing="2.2"><textPath href="#c">PASTE · READ · USE · PASTE · READ · USE ·</textPath></text></svg>
+      <svg viewBox="0 0 100 100"><defs><path id="c" d="M50 50 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0"/></defs><circle cx="50" cy="50" r="49" fill="#FFE14A" stroke="#141414" stroke-width="2.5"/><text font-family="Geist Mono, monospace" font-size="9.4" font-weight="600" letter-spacing="1.3"><textPath href="#c">PASTE THE LINK · GET THE TEXT ·</textPath></text></svg>
       <b>~15s</b>
     </div>
   </div>
@@ -392,10 +401,15 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
   <div class="tabs" role="tablist" id="tabs"></div>
 
   <div class="show">
-    <div class="who" id="who">
-      <div class="card"><div class="thumb"></div><div><b id="vt"></b><small id="vm"></small></div></div>
-      <img class="peep" id="peep" src="peeps/cook.svg" alt="">
+    <div class="who" id="who" role="img" aria-label="">
+      <div class="scene">
+        <svg class="props" id="pback" viewBox="0 0 400 500" aria-hidden="true"></svg>
+        <img class="peep" id="peep" src="peeps/cook.svg" alt="">
+        <svg class="props" id="pfront" viewBox="0 0 400 500" aria-hidden="true"></svg>
+        <h3 class="ptitle" aria-hidden="true"><span id="pt1"></span><span id="pt2"></span></h3>
+      </div>
       <span class="name" id="vn"></span>
+      <div class="card"><div class="thumb"></div><div><b id="vt"></b><small id="vm"></small></div></div>
     </div>
     <div class="chat" aria-live="polite">
       <div class="top"><span>Claude · example chat</span><span class="sticker">🔌 Clerk connected</span></div>
@@ -406,15 +420,15 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
 </div></section>
 
 <!-- ───────── CONNECT ───────── -->
-<section id="connect"><div class="wrap">
+<section id="connect"><div class="wrap" data-nosnippet>
   <span class="eyebrow">Set up</span>
   <h2>Connected in<br>under a minute.</h2>
-  <p class="lede">No app, no extension, no API key. Clerk is a URL you hand to Claude once.</p>
+  <p class="lede">Connect Clerk once. Then paste a video link into your chat.</p>
   <div class="steps">
     <div class="step">
       <h3>Copy the URL</h3>
-      <p>This is the whole product, honestly.</p>
-      <div class="copybox"><code>https://clerk.discomp.cloud/mcp</code><button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy</button></div>
+      <p>Use this link to connect Clerk to your AI assistant.</p>
+      <div class="copybox" data-nosnippet><code>https://clerk.discomp.cloud/mcp</code><button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy</button></div>
     </div>
     <div class="step">
       <h3>Add it to Claude</h3>
@@ -425,7 +439,7 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
       <p>Press <span class="kbd">Connect</span>, sign in with Google, done. Now drop any video link into a chat and ask away.</p>
     </div>
   </div>
-  <div class="cli"><span>Live in the terminal? Claude Code:</span><code data-copy="claude mcp add --transport http clerk https://clerk.discomp.cloud/mcp">claude mcp add --transport http clerk https://clerk.discomp.cloud/mcp</code></div>
+  <div class="more-ways"><a href="/developers">Use Codex or Claude Code →</a><a href="/app">Just want the transcript? Open Clerk →</a></div>
 </div></section>
 
 <!-- ───────── PRICING ───────── -->
@@ -471,8 +485,10 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
   </div>
   <div>
     <details open><summary>Which links work?</summary><p>Public videos from Instagram, YouTube (Shorts and long videos), X, LinkedIn and Apple Podcasts. Also Vimeo, Reddit, Snapchat, Pinterest, Twitch, Dailymotion, SoundCloud, Loom, Rumble, Bilibili, TED, Streamable, Kick, Bluesky and Facebook (Facebook often asks for a login, so many of its videos fail). TikTok is not available yet: our server cannot reach it, and we are fixing that. Free covers videos up to 10 minutes, so most full podcast episodes need Pro. Private and friends-only posts don't work.</p></details>
+    <details><summary>How do I get the transcript of an Instagram reel?</summary><p>Tap Share, then Copy link on a public Reel. Paste the link into Clerk’s <a href="/guides/instagram-reel-transcript">Instagram Reel transcript generator</a> and select Get transcript. Sign in with Google if prompted. You can copy the text without a Claude account.</p></details>
+    <details><summary>Can Claude watch a YouTube video or a Short?</summary><p>Not from a link on its own. With Clerk connected, Claude gets the video's full transcript, so it can summarize it, quote it or work from it. The same goes for X and LinkedIn videos.</p></details>
     <details><summary>How fast is it?</summary><p>Usually 10 to 20 seconds for a short reel. If someone already asked for the same video, it comes back instantly.</p></details>
-    <details><summary>Do I need to install anything?</summary><p>No. Clerk is a connector: a URL you add to Claude once. It then works in every chat. If you use Claude Code, it's one command.</p></details>
+    <details><summary>Do I need to install anything?</summary><p>You can connect Clerk to Claude or Codex once and paste links in your chats. To copy a transcript directly, <a href="/app">open Clerk</a> and paste a video link.</p></details>
     <details><summary>What's “Your machine” about?</summary><p>Transcribing takes compute. On Free and Pro, Clerk uses ours. Soon you will be able to connect your own computer through discomp, with the same login. Clerk then runs on your hardware instead, so there's no monthly cap. Your machine only works on your own links. This is not open yet.</p></details>
     <details><summary>Can I use it with my existing projects?</summary><p>That's the best part. The transcript lands in the same chat as your project, so you can say “add this to my notes”, “apply this tip to my code” or “turn it into a post in my voice”.</p></details>
   </div>
@@ -482,7 +498,7 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
 <section class="end"><div class="wrap">
   <h2>Stop rewatching. <span class="mark">Start pasting.</span></h2>
   <p class="lede">Your feed is full of ideas. Clerk turns them into text your AI can work with.</p>
-  <div class="copybox"><code>https://clerk.discomp.cloud/mcp</code><button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy URL</button></div>
+  <div class="copybox" data-nosnippet><code>https://clerk.discomp.cloud/mcp</code><button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy URL</button></div>
   <div class="crowd" aria-hidden="true">
     <img src="peeps/gym.svg" alt=""><img src="peeps/creator.svg" alt=""><img src="peeps/cook.svg" alt=""><img src="peeps/mo-win.svg" alt=""><img src="peeps/dev.svg" alt=""><img src="peeps/student.svg" alt=""><img src="peeps/host.svg" alt="">
   </div>
@@ -491,7 +507,7 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
   <div class="big" aria-hidden="true">clerk</div>
   <div class="wrap row">
     <span>Made for people with too many saved reels. Illustrations: Open Peeps by Pablo Stanley.</span>
-    <span><a href="https://clerk.discomp.cloud/privacy">Privacy</a><a href="https://clerk.discomp.cloud/terms">Terms</a><a href="https://clerk.discomp.cloud/status">Status</a></span>
+    <span><a href="/app">Share app</a><a href="/developers/api">API docs</a><a href="https://clerk.discomp.cloud/guides/instagram-reel-transcript">Instagram transcripts</a><a href="https://clerk.discomp.cloud/guides/youtube-shorts-transcript">YouTube transcripts</a><a href="https://clerk.discomp.cloud/guides/x-video-transcript">X video transcripts</a><a href="https://clerk.discomp.cloud/guides/give-a-video-to-claude">Give a video to Claude</a><a href="https://clerk.discomp.cloud/privacy">Privacy</a><a href="https://clerk.discomp.cloud/terms">Terms</a><a href="https://clerk.discomp.cloud/status">Status</a></span>
   </div>
 </footer>
 
@@ -513,7 +529,7 @@ addEventListener("scroll",()=>nav.classList.toggle("scrolled",scrollY>10),{passi
 
 /* live status (works when served from clerk.discomp.cloud) */
 if(location.hostname==="clerk.discomp.cloud")fetch("/status").then(r=>r.json()).then(s=>{
-  if(s&&s.ok) document.getElementById("live").textContent="Live for Claude · "+(s.nodesOnline||1)+" node"+(s.nodesOnline>1?"s":"")+" online";
+  if(s&&s.ok) document.getElementById("live").textContent="Clerk is online";
 }).catch(()=>{});
 
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -539,6 +555,48 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.targ
 document.querySelectorAll(".panel").forEach(p=>io.observe(p));
 
 /* use cases */
+/* poster props, drawn on a 400×500 grid in the Open Peeps ink style */
+const SPARK=(x,y,r=9)=>`<path class="k" fill="#fff" stroke-width="2.5" d="M${x} ${y-r}q2 ${r-2} ${r} ${r}q${-r+2} 2 ${-r} ${r}q-2 ${-r+2} ${-r} ${-r}q${r-2} -2 ${r} ${-r}z"/>`;
+const art={
+ cook:{t:["Saw it.","Cooked it."],back:"",front:`
+  <g transform="rotate(-8 70 232)"><path class="k" fill="#fff" d="M70 196c-5 12-27 20-27 40 0 15 12 24 27 24s27-9 27-24c0-20-22-28-27-40z"/><path class="k" fill="none" stroke-width="2.5" d="M70 214c-8 12-9 30 0 46M70 214c8 12 9 30 0 46"/><path class="k" d="M70 196v-10"/></g>
+  <g transform="rotate(12 92 318)"><ellipse class="k" cx="92" cy="318" rx="27" ry="20" fill="#FFE14A"/><path class="k" d="M65 318h-8M119 318h8"/><path class="k" fill="#9BE3B5" d="M92 298c4-12 16-14 22-12-2 8-10 14-22 12z"/></g>
+  <path class="k" fill="none" stroke-width="3" d="M297 262c-9-10 9-17 0-30M322 258c-9-10 9-17 0-30M347 262c-9-10 9-17 0-30"/>
+  <path class="k" d="M358 288l18-64" stroke-width="6"/><ellipse class="k" cx="378" cy="214" rx="8" ry="13" transform="rotate(16 392 214)" fill="#fff"/>
+  <g transform="translate(-16 0)"><path class="k" fill="#fff" d="M288 286h108l-7 58q-2 16-18 16h-58q-16 0-18-16z"/><path class="k" d="M280 286h124" stroke-width="6"/><path class="k" d="M290 300h-14M394 300h14" stroke-width="6"/>
+  <path class="k" fill="none" stroke-width="2.5" d="M304 314q12 8 24 0t24 0t24 0"/></g>
+  ${SPARK(132,176)}${SPARK(248,150,7)}`},
+ dev:{t:["Saw it.","Shipped it."],back:"",front:`
+  <g transform="rotate(-9 64 248)"><rect class="k" x="30" y="184" width="68" height="124" rx="12" fill="#5b3cff"/><rect x="38" y="194" width="52" height="96" rx="6" fill="#8b7bff"/><path d="M57 230l20 12-20 12z" fill="#fff"/><path class="k" d="M44 282h40" stroke="#fff" stroke-width="3"/></g>
+  <g transform="rotate(4 326 214)"><rect class="k" x="256" y="152" width="140" height="124" rx="10" fill="#fff"/><path class="k" d="M256 174h140" stroke-width="3"/><circle cx="269" cy="163" r="3.5" fill="#FF4A1C"/><circle cx="281" cy="163" r="3.5" fill="#FFE14A"/><circle cx="293" cy="163" r="3.5" fill="#9BE3B5"/>
+   <text x="268" y="194" font-size="10.5" font-weight="600" fill="#5c5850">CartTotal.tsx</text>
+   <rect x="262" y="203" width="128" height="18" rx="3" fill="#FFD0C4"/><text x="268" y="216" font-size="10.5" fill="#141414">- useEffect(…)</text>
+   <rect x="262" y="225" width="128" height="18" rx="3" fill="#C9F0D6"/><text x="268" y="238" font-size="10.5" fill="#141414">+ const total =</text>
+   <text x="268" y="262" font-size="10.5" fill="#5c5850">  items.reduce(…)</text></g>
+  <g transform="rotate(-6 352 306)"><rect class="k" x="318" y="292" width="70" height="28" rx="14" fill="#9BE3B5" stroke-width="3"/><text x="331" y="311" font-size="12" font-weight="600" fill="#141414">✓ PR</text></g>
+  ${SPARK(130,168)}${SPARK(112,340,7)}`},
+ student:{t:["Heard it.","Aced it."],back:"",front:`
+  <g transform="rotate(-16 80 250)"><rect class="k" x="26" y="214" width="108" height="72" rx="6" fill="#fff"/></g>
+  <g transform="rotate(-6 80 250)"><rect class="k" x="26" y="214" width="108" height="72" rx="6" fill="#fff"/></g>
+  <g transform="rotate(5 80 250)"><rect class="k" x="26" y="214" width="108" height="72" rx="6" fill="#FFE14A"/><text x="36" y="240" font-size="11" font-weight="600" fill="#141414">Q: spacing</text><text x="36" y="256" font-size="11" font-weight="600" fill="#141414">effect?</text><path class="k" d="M36 272h60" stroke-width="2.5"/></g>
+  <g transform="rotate(12 340 222)"><circle class="k" cx="340" cy="222" r="44" fill="#FF4A1C"/><circle cx="340" cy="222" r="35" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="4 5"/><text x="340" y="237" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="40" fill="#fff" style="font-family:var(--display)">A+</text></g>
+  <g transform="rotate(30 350 330)"><path class="k" fill="#FFE14A" d="M318 322h58v16h-58z"/><path class="k" fill="#fff" d="M376 322l18 8-18 8z"/><path class="k" fill="#FFB3C7" d="M318 322h-10v16h10z"/></g>
+  ${SPARK(136,170)}${SPARK(270,140,7)}`},
+ creator:{t:["Saw it.","Posted it."],back:`
+  <circle cx="206" cy="238" r="104" fill="none" stroke="#141414" stroke-width="24"/><circle cx="206" cy="238" r="104" fill="none" stroke="#fff" stroke-width="17"/>
+  <path d="M206 342v170" stroke="#141414" stroke-width="7"/>`,front:`
+  <g><rect class="k" x="36" y="324" width="66" height="72" rx="8" fill="#fff"/><rect x="38" y="346" width="62" height="26" fill="#FFB3C7"/><path class="k" d="M36 346h66M36 372h66" stroke-width="2.5"/><path class="k" d="M69 324v-12"/><path class="k" fill="#FF4A1C" d="M69 312c-10-10-6-22 0-30 6 8 10 20 0 30z" stroke-width="3"/></g>
+  <g transform="rotate(6 344 180)"><rect class="k" x="300" y="160" width="92" height="40" rx="20" fill="#fff"/><path fill="#FF4A1C" stroke="#141414" stroke-width="2.5" stroke-linejoin="round" d="M322 192c-12-8-14-13-14-17a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 4-2 9-14 17z"/><text x="342" y="187" font-size="15" font-weight="600" fill="#141414">3M</text></g>
+  ${SPARK(48,190)}${SPARK(372,252,7)}`},
+ gym:{t:["Saw it.","Lifted it."],back:"",front:`
+  <g transform="rotate(-24 84 262)"><rect class="k" x="40" y="256" width="90" height="12" rx="3" fill="#fff"/><rect class="k" x="22" y="234" width="22" height="56" rx="5" fill="#141414"/><rect class="k" x="126" y="234" width="22" height="56" rx="5" fill="#141414"/><path d="M29 242v18M133 242v18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+  <g transform="rotate(5 338 226)"><rect class="k" x="284" y="158" width="110" height="138" rx="8" fill="#fff"/><text x="296" y="184" font-size="11" font-weight="600" fill="#141414">3-DAY PLAN</text><path class="k" d="M296 194h86" stroke-width="2"/>
+   <rect class="k" x="296" y="206" width="14" height="14" rx="3" fill="#9BE3B5" stroke-width="2.5"/><path d="M299 213l3 3 6-7" fill="none" stroke="#141414" stroke-width="2.5" stroke-linecap="round"/><text x="318" y="218" font-size="11" fill="#141414">Day A</text>
+   <rect class="k" x="296" y="232" width="14" height="14" rx="3" fill="#fff" stroke-width="2.5"/><text x="318" y="244" font-size="11" fill="#141414">Day B</text>
+   <rect class="k" x="296" y="258" width="14" height="14" rx="3" fill="#fff" stroke-width="2.5"/><text x="318" y="270" font-size="11" fill="#141414">Day C</text></g>
+  <path class="k" fill="#9CC9FF" stroke-width="2.5" d="M272 148c-5 7-7 11-7 14a7 7 0 0 0 14 0c0-3-2-7-7-14z"/><path class="k" fill="#9CC9FF" stroke-width="2.5" d="M128 182c-4 6-6 9-6 12a6 6 0 0 0 12 0c0-3-2-6-6-12z"/>
+  ${SPARK(150,330,7)}`}
+};
 const cases=[
   {id:"cook",name:"Priya",label:"The home cook",c:"#FFB3C7",c2:"#ff9a3d",
    title:"15-min creamy garlic pasta 🍝",meta:"Instagram Reel · 0:48",
@@ -577,7 +635,16 @@ function show(i){
   [...tabs.children].forEach((t,j)=>t.setAttribute("aria-selected",j===i));
   who.style.setProperty("--c",c.c);who.style.setProperty("--c2",c.c2);
   who.classList.add("swap");
-  setTimeout(()=>{document.getElementById("peep").src=`peeps/${c.id}.svg`;who.classList.remove("swap")},220);
+  setTimeout(()=>{
+    const a=art[c.id];
+    document.getElementById("peep").src=`peeps/${c.id}.svg`;
+    document.getElementById("pback").innerHTML=a.back;
+    document.getElementById("pfront").innerHTML=a.front;
+    document.getElementById("pt1").textContent=a.t[0];
+    document.getElementById("pt2").textContent=a.t[1];
+    who.setAttribute("aria-label",`${c.name}, ${c.label.toLowerCase()}: ${a.t.join(" ")}`);
+    who.classList.remove("swap");
+  },220);
   document.getElementById("vt").textContent=c.title;
   document.getElementById("vm").textContent=c.meta;
   document.getElementById("vn").textContent=c.name;

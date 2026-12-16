@@ -23,12 +23,15 @@ import { run } from "./run.js";
 import { parseSubtitles } from "./vtt.js";
 import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, proxyFor, toMeta, type RawInfo } from "./ytdlp.js";
 
-const VERSION = "1.2.0";
+const VERSION = "1.4.0";
 const CLERK_URL = (process.env.CLERK_URL || "").replace(/\/$/, "");
 const TOKEN = process.env.NODE_TOKEN || "";
 const NODE_ID = (process.env.NODE_ID || hostname()).replace(/[^\w.-]/g, "").slice(0, 64);
 const CAPACITY = Number(process.env.NODE_CAPACITY || 3);
 const PART_SECONDS = 300;
+/** Speech-to-text order. Default: this machine first (GPU nodes such as trinity), then Workers AI. */
+const STT_ORDER = (process.env.STT_ORDER || (process.env.LOCAL_STT === "1" ? "local,worker" : "worker"))
+  .split(",").map((x) => x.trim()).filter((x) => x === "local" || x === "worker");
 const localStt = process.env.LOCAL_STT === "1" ? new LocalStt(undefined, undefined, (...a) => log(...a)) : null;
 
 interface Job {
@@ -116,6 +119,11 @@ function send(obj: unknown) {
   else outbox.push(s);
 }
 
+/** A connection attempt that has not opened in this time is dropped and retried. */
+const CONNECT_TIMEOUT_MS = 15_000;
+/** No "pong" for this long: the connection is dead even if the socket still looks open. */
+const PONG_TIMEOUT_MS = 60_000;
+
 function connect() {
   const wsUrl = CLERK_URL.replace(/^http/, "ws") + `/node/connect?id=${encodeURIComponent(NODE_ID)}`;
   log(`connecting to ${wsUrl}`);
@@ -123,14 +131,29 @@ function connect() {
   const sock = new WebSocket(wsUrl, { headers: { Authorization: `Bearer ${TOKEN}` } } as any);
   ws = sock;
   let ping: NodeJS.Timeout | undefined;
+  let lastPong = Date.now();
+  // Without this, an attempt whose handshake never completes waits forever: no open, no close,
+  // no retry. The service may even list the node as online while it never receives a job.
+  const openTimer = setTimeout(() => {
+    if (sock.readyState !== WebSocket.OPEN) reconnect("no answer in 15 s");
+  }, CONNECT_TIMEOUT_MS);
   sock.addEventListener("open", () => {
+    clearTimeout(openTimer);
     log("connected");
     backoff = 1000;
+    lastPong = Date.now();
     sock.send(JSON.stringify({ t: "hello", version: VERSION, capacity: CAPACITY }));
     while (outbox.length) sock.send(outbox.shift()!);
-    ping = setInterval(() => sock.readyState === WebSocket.OPEN && sock.send("ping"), 20_000);
+    ping = setInterval(() => {
+      if (Date.now() - lastPong > PONG_TIMEOUT_MS) {
+        reconnect("no pong in 60 s");
+        return;
+      }
+      if (sock.readyState === WebSocket.OPEN) sock.send("ping");
+    }, 20_000);
   });
   sock.addEventListener("message", (ev) => {
+    lastPong = Date.now();
     const data = String(ev.data);
     if (data === "pong") return;
     let msg: any;
@@ -141,23 +164,22 @@ function connect() {
     }
     if (msg.t === "job") void handle(msg.job as Job);
   });
-  const reconnect = (why: string) => {
+  function reconnect(why: string) {
+    clearTimeout(openTimer);
     clearInterval(ping);
     if (ws !== sock) return;
     ws = null;
-    log(`disconnected (${why}); retry in ${backoff} ms`);
-    setTimeout(connect, backoff);
-    backoff = Math.min(backoff * 2, 30_000);
-  };
-  sock.addEventListener("close", (ev) => reconnect(`close ${ev.code}`));
-  sock.addEventListener("error", () => {
     try {
       sock.close();
     } catch {
       /* ignore */
     }
-    reconnect("error");
-  });
+    log(`disconnected (${why}); retry in ${backoff} ms`);
+    setTimeout(connect, backoff);
+    backoff = Math.min(backoff * 2, 30_000);
+  }
+  sock.addEventListener("close", (ev) => reconnect(`close ${ev.code}`));
+  sock.addEventListener("error", () => reconnect("error"));
 }
 
 // ---------- jobs ----------
@@ -173,6 +195,29 @@ async function upload(jobId: string, idx: number, path: string) {
     if (attempt >= 3) throw new JobError("FETCH_FAILED", `Upload failed: HTTP ${res.status}`, true);
     await new Promise((r) => setTimeout(r, 500 * attempt));
   }
+}
+
+/** Workers AI Whisper through the service (POST /node/stt), one 5-minute part at a time. */
+async function workerStt(parts: { path: string; offset: number }[], lang?: string) {
+  const segments: { start: number; end: number; text: string }[] = [];
+  let language: string | undefined;
+  let engine = "workers-ai";
+  for (const part of parts) {
+    const body = (await readFile(part.path)).toString("base64");
+    const q = lang && /^[a-z]{2,3}/i.test(lang) ? `?lang=${encodeURIComponent(lang.split(/[-_]/)[0])}` : "";
+    const res = await fetch(`${CLERK_URL}/node/stt${q}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "text/plain" },
+      body,
+      signal: AbortSignal.timeout(120_000),
+    });
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; language?: string; engine?: string; segments?: { start: number; end: number; text: string }[] };
+    if (!res.ok || !j.ok) throw new Error(`HTTP ${res.status}: ${j.error ?? "no answer"}`);
+    language ??= j.language ?? undefined;
+    engine = j.engine ?? engine;
+    for (const s of j.segments ?? []) segments.push({ start: s.start + part.offset, end: s.end + part.offset, text: s.text });
+  }
+  return { language, segments, engine };
 }
 
 async function audioDuration(path: string): Promise<number> {
@@ -241,8 +286,11 @@ async function handle(job: Job) {
     }
 
     // Without cloud speech-to-text this node must transcribe: refuse early if it cannot.
+    // Speech-to-text, in STT_ORDER: "local" (this machine's Whisper) and "worker" (Workers AI
+    // through the service, for nodes without a GPU). The first step that answers wins.
     const mustLocal = job.cloudStt === false;
-    if (mustLocal && !localStt?.isReady()) {
+    const canWorker = STT_ORDER.includes("worker");
+    if (mustLocal && !localStt?.isReady() && !canWorker) {
       throw new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
     }
     progress("audio");
@@ -254,23 +302,35 @@ async function handle(job: Job) {
     }
     const total = meta.duration || (await audioDuration(join(dir, "audio.mp3")));
     if (total && total > job.maxDurationSec) throw tooLong(total, job.maxDurationSec, "audio");
-    if (localStt && (mustLocal ? localStt.isReady() : localStt.accepts())) {
-      progress("transcribe-local");
+    const outMeta = { ...slimMeta, duration: slimMeta.duration ?? (total || undefined) };
+    const failures: string[] = [];
+    for (let i = 0; i < STT_ORDER.length; i++) {
+      const step = STT_ORDER[i];
+      const last = i === STT_ORDER.length - 1 && mustLocal;
       try {
-        const stt = await localStt.transcribe(join(dir, "audio.mp3"), total || 60, job.lang);
-        send({
-          t: "done",
-          id: job.id,
-          result: { meta: { ...slimMeta, duration: slimMeta.duration ?? (total || undefined) }, stt: { language: stt.language, segments: stt.segments, engine: localStt.info } },
-        });
-        log(`job ${job.id} local-stt ${Date.now() - t0} ms ${job.url}`);
-        return;
+        if (step === "local" && localStt && (last ? localStt.isReady() : localStt.accepts())) {
+          progress("transcribe-local");
+          const stt = await localStt.transcribe(join(dir, "audio.mp3"), total || 60, job.lang);
+          send({ t: "done", id: job.id, result: { meta: outMeta, stt: { language: stt.language, segments: stt.segments, engine: localStt.info } } });
+          log(`job ${job.id} local-stt ${Date.now() - t0} ms ${job.url}`);
+          return;
+        }
+        if (step === "worker") {
+          progress("transcribe-worker");
+          const stt = await workerStt(parts, job.lang);
+          send({ t: "done", id: job.id, result: { meta: outMeta, stt: { language: stt.language, segments: stt.segments, engine: stt.engine } } });
+          log(`job ${job.id} worker-stt ${Date.now() - t0} ms ${job.url}`);
+          return;
+        }
       } catch (e) {
-        if (mustLocal) throw new JobError("STT_FAILED", `Speech-to-text failed: ${(e as Error).message.slice(0, 200)}`, true);
-        log(`local stt failed, uploading instead: ${(e as Error).message.slice(0, 200)}`);
+        failures.push(`${step}: ${(e as Error).message.slice(0, 160)}`);
+        log(`stt step ${step} failed: ${(e as Error).message.slice(0, 200)}`);
       }
-    } else if (mustLocal) {
-      throw new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
+    }
+    if (mustLocal) {
+      throw failures.length
+        ? new JobError("STT_FAILED", "Speech-to-text failed. Try again in a few minutes.", true)
+        : new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
     }
     progress("upload");
     await Promise.all(parts.map((p, i) => upload(job.id, i, p.path)));
@@ -309,7 +369,7 @@ if (!CLERK_URL || !TOKEN) {
   console.error("Set CLERK_URL and NODE_TOKEN.");
   process.exit(2);
 }
-log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"} site-proxy=${config.sitesProxy ? config.proxySites.join("+") || "none" : "none"} local-stt=${localStt ? "on" : "off"}`);
+log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"} site-proxy=${config.sitesProxy ? config.proxySites.join("+") || "none" : "none"} local-stt=${localStt ? "on" : "off"} stt-order=${STT_ORDER.join(">")}`);
 localStt?.start();
 await updateYtdlp();
 setInterval(updateYtdlp, 24 * 3600 * 1000);

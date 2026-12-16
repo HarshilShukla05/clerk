@@ -67,6 +67,7 @@ export type ErrorCode =
   | "TOO_LONG"
   | "RATE_LIMITED"
   | "NO_NODES"
+  | "DISPATCH_INTERRUPTED"
   | "TIMEOUT"
   | "LOGIN_REQUIRED"
   | "NOT_FOUND"

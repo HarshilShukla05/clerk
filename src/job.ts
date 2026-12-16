@@ -71,7 +71,8 @@ async function main() {
 main()
   .then((result) => {
     const line = JSON.stringify(result) + "\n";
-    if (Buffer.byteLength(line) > 32768) {
+    // Discomp keeps the last 256 KiB of stdout; stay below it so the JSON is never cut.
+    if (Buffer.byteLength(line) > 250_000) {
       console.error("Transcript exceeds the Discomp output limit.");
       process.exitCode = 65;
       return;

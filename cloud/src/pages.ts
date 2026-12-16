@@ -1,11 +1,13 @@
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import type { User } from "./db";
 import type { Plan } from "./plans";
+import type { ApiKeyRow } from "./apikeys";
+import { MAX_KEYS } from "./apikeys";
 import { PLANS } from "./plans";
 
 export const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const CSS = `
+export const CSS = `
 :root{--bg:#faf7f2;--fg:#16141f;--mute:#6b6878;--line:#e6e1d8;--acc:#3355ff;--card:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mute:#a19f98;--line:#2e2d2a;--acc:#8fa2ff;--card:#1e1e1c}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -19,14 +21,14 @@ code,.url{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:v
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;font-size:14px}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:40px}header b{font-size:1.1rem}`;
 
-export function page(title: string, body: string, status = 200, headers?: HeadersInit, extraCss = ""): Response {
+export function page(title: string, body: string, status = 200, headers?: HeadersInit, extraCss = "", head = ""): Response {
   const h = new Headers(headers);
   h.set("Content-Type", "text/html; charset=utf-8");
   h.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'");
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "no-referrer");
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}${extraCss}</style></head><body><main>${body}</main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${head}<style>${CSS}${extraCss}</style></head><body><main>${body}</main></body></html>`,
     { status, headers: h },
   );
 }
@@ -48,7 +50,20 @@ ${d.redirectIsLoopback ? "<p><b>This sends access to an app on your computer.</b
   );
 }
 
-export function accountPage(base: string, user: User, plan: Plan, used: number, opts: { own?: boolean; billingReady: boolean; flash?: string }): Response {
+export function accountPage(user: User, plan: Plan, used: number, opts: { own?: boolean; billingReady: boolean; flash?: string; keys?: ApiKeyRow[] }): Response {
+  const day = (t: number | null) => (t ? new Date(t * 1000).toISOString().slice(0, 10) : "never");
+  const keys = opts.keys ?? [];
+  const keyRows = keys
+    .map(
+      (k) => `<tr><td>${esc(k.name)}</td><td><code>${esc(k.prefix)}…</code></td><td class="mute">${day(k.created_at)}</td><td class="mute">${day(k.last_used_at)}</td>
+<td><form method="post" action="/account/keys"><input type="hidden" name="op" value="revoke"><input type="hidden" name="id" value="${esc(k.id)}"><button class="btn ghost">Delete</button></form></td></tr>`,
+    )
+    .join("");
+  const keysHtml = `<details class="card"><summary style="font-weight:650;cursor:pointer">API keys</summary>
+<p id="keys" class="mute">Use a key for the <a href="/app/ios">iPhone Shortcut</a> or <a href="/developers/api">your own scripts</a>.</p>
+<div style="overflow-x:auto">${keys.length ? `<table><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr>${keyRows}</table>` : `<p class="mute">No keys yet.</p>`}
+</div>
+${keys.length < MAX_KEYS ? `<form method="post" action="/account/keys" class="row" style="margin-top:10px"><input type="hidden" name="op" value="create"><input name="name" aria-label="Key name" maxlength="40" placeholder="Name, e.g. iPhone" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px"><button class="btn">Create key</button></form>` : `<p class="mute">You have ${MAX_KEYS} keys, the most allowed. Delete one to create another.</p>`}</details>`;
   const pct = Math.min(100, Math.round((used / plan.monthlyTranscripts) * 100));
   const upgrade =
     plan.id === "free"
@@ -63,8 +78,11 @@ export function accountPage(base: string, user: User, plan: Plan, used: number, 
 <p>${used} of ${plan.monthlyTranscripts} transcripts used this month</p><div class="bar"><i style="width:${pct}%"></i></div>
 <p class="mute">Videos up to ${Math.round(plan.maxDurationSec / 60)} min. The count resets on the 1st (UTC).</p></div>
 ${upgrade}
-${opts.own ? '<p><a class="btn ghost" href="/own">Run Clerk on your own computer, no limit</a></p>' : ''}
-<h2>Connect</h2><p>Connector URL: <span class="url">${esc(base)}/mcp</span>. See <a href="/">setup steps</a>.</p>
+<h2>Use Clerk</h2>
+<p>Connect <a href="/#connect">Claude</a> or <a href="/developers">Codex</a> to use video links in your chats.</p>
+<p><a href="/app">Get the transcript directly</a> or set up the <a href="/app/ios">iPhone Shortcut</a>.</p>
+${opts.own ? '<p><a class="btn ghost" href="/own">Run Clerk on your own computer, no monthly limit</a></p>' : ""}
+${keysHtml}
 <form method="post" action="/logout"><button class="btn ghost">Sign out</button></form>`,
   );
 }
@@ -73,11 +91,46 @@ export function message(title: string, text: string, status = 400): Response {
   return page(title, `${nav(false)}<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="/">Back to Clerk</a></p>`, status);
 }
 
+export const LOGO_PATH = "/favicon.png";
+export const ICON_LINK = `<link rel="icon" href="${LOGO_PATH}" type="image/png" sizes="512x512">`;
+
 export function legal(kind: "privacy" | "terms"): Response {
   const body =
     kind === "privacy"
       ? `<h1>Privacy</h1><p>We store your Google account id, email, name and picture to run your account, and a log of the links you send (for limits, debugging and abuse prevention) for 30 days.</p>
 <p>Private Fleet results are cached only for your account. Disconnecting removes your encrypted Discomp key and private cache. Shared transcripts of public videos are cached and may be served to other users who send the same link. We do not sell data. Payments are handled by our payment provider. To delete your account, email us from your Google address.</p>`
       : `<h1>Terms</h1><p>Use Clerk only for content you have the right to access and process. You are responsible for how you use transcripts. The service is provided as is, without warranty. We may limit or end access for abuse.</p>`;
-  return page(kind === "privacy" ? "Privacy" : "Terms", `${nav(false)}${body}`);
+  const title = kind === "privacy" ? "Privacy policy | Clerk" : "Terms of use | Clerk";
+  const desc =
+    kind === "privacy"
+      ? "What Clerk, the video transcript connector for Claude, stores about you, how long it keeps it and how to delete your account."
+      : "The terms for using Clerk, the connector that turns public video links into transcripts for Claude.";
+  const url = `https://clerk.discomp.cloud/${kind}`;
+  const head =
+    `<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">${ICON_LINK}` +
+    `<meta property="og:type" content="website"><meta property="og:site_name" content="Clerk"><meta property="og:title" content="${esc(title)}">` +
+    `<meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="https://clerk.discomp.cloud/og.png">` +
+    `<meta name="twitter:card" content="summary"><script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: title,
+      url,
+      description: desc,
+      isPartOf: { "@id": "https://clerk.discomp.cloud/#website" },
+    })}</script>`;
+  return page(title, `${nav(false)}${body}`, 200, undefined, "", head);
+}
+
+/** Shown once, right after a key is created. */
+export function newKeyPage(key: string): Response {
+  return page(
+    "Your new Clerk key",
+    `${nav(true)}<h1>Your new API key</h1>
+<div class="card"><p><b>Copy it now.</b> Clerk stores only a fingerprint of it, so this page is the only time you can see it.</p>
+<p><input readonly value="${esc(key)}" style="width:100%;font:15px ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:8px" aria-label="API key"></p>
+<p class="mute">Anyone with this key can use your monthly transcripts. Keep it private and delete it when you’re done.</p></div>
+<p><a class="btn" href="/app/ios">Set up the iPhone Shortcut</a> <a class="btn ghost" href="/developers/api">Read the API guide</a> <a href="/account#keys">Back to keys</a></p>`,
+    200,
+    { "Cache-Control": "no-store" },
+  );
 }

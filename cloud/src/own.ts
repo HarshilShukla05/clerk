@@ -3,9 +3,10 @@ import { getUser } from "./db";
 import { connect, eligible, enabled, fleetStatus, linkFor } from "./discomp";
 import type { Env } from "./env";
 import { esc, page } from "./pages";
-import { sessionUserId } from "./session";
+import { sameOrigin, sessionUserId } from "./session";
 
-const join = "https://discomp.cloud/join?app=clerk&return=https://clerk.discomp.cloud/own";
+// discomp has no return link to apps yet, so the page tells the user to come back here.
+const join = "https://discomp.cloud/join";
 
 export async function ownPage(env: Env, request: Request) {
   const render = (content: string, status = 200) =>
@@ -23,8 +24,7 @@ export async function ownPage(env: Env, request: Request) {
     '<form method="post" action="/own"><button class="btn ghost" name="action" value="disconnect">Disconnect and delete private transcripts</button></form>';
   try {
     if (request.method === "POST") {
-      if (request.headers.get("Origin") !== new URL(env.PUBLIC_URL).origin)
-        return render("<p>Invalid request origin.</p>", 403);
+      if (!sameOrigin(request, env.PUBLIC_URL)) return render("<p>Invalid request origin.</p>", 403);
       const form = await request.formData();
       if (form.get("action") === "disconnect") {
         await env.DB.prepare("DELETE FROM discomp_links WHERE user_id=?1").bind(user.id).run();
@@ -40,8 +40,12 @@ export async function ownPage(env: Env, request: Request) {
       return render(
         intro +
           `<div class="card"><h2>Connect Discomp</h2>
-      <p>Sign in to <a href="https://discomp.cloud/owner/" target="_blank" rel="noreferrer">Discomp</a> with this Google account. Create a separate API key for Clerk.</p>
-      <p>This key gives access to your fleet and job results. Clerk stores it encrypted. You can revoke it in Discomp.</p>
+      <ol>
+      <li>Open <a href="${esc(join)}" target="_blank" rel="noreferrer">discomp.cloud/join</a> and sign in with Google, <b>with this same Google account</b>.</li>
+      <li>Accept the Private Fleet agreement and connect the computer you want Clerk to use.</li>
+      <li>Under <b>API keys</b>, create a key just for Clerk. It is shown once. Come back here and paste it below.</li>
+      </ol>
+      <p class="mute">The key gives access to your fleet and its job results. Clerk stores it encrypted and only runs transcript jobs with it. You can revoke it in Discomp at any time.</p>
       <form method="post" action="/own"><label>Discomp API key <input name="key" type="password" autocomplete="off" required maxlength="51"></label>
       <p><button class="btn" name="action" value="connect">Allow Clerk to run jobs on your machines</button></p></form></div>`,
       );
@@ -52,7 +56,7 @@ export async function ownPage(env: Env, request: Request) {
           ? "offline"
           : eligible(n, env.DISCOMP_IMAGE!)
             ? "online and ready"
-            : "online, waiting for capacity or guarded internet access";
+            : "online, but not ready: it needs free capacity (2 CPUs, 4 GB) and internet access for jobs turned on in Discomp";
         return `<li>${esc(n.name)} is ${status}.</li>`;
       })
       .join("");

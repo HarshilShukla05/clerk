@@ -25,7 +25,7 @@ if (args.includes("-J")) {
   if (scenario==="audio") {
     require("node:child_process").execFileSync("ffmpeg",["-loglevel","error","-f","lavfi","-i","sine=duration=2",output.replace("%(ext)s","wav")]);
   } else {
-    const text=scenario==="large"?"a".repeat(33000):"Hello";
+    const text=scenario==="large"?"a".repeat(251000):"Hello";
     fs.writeFileSync(output.replace("%(ext)s","en.vtt"),"WEBVTT\\n\\n00:00:00.000 --> 00:00:01.000\\n"+text+"\\n");
   }
 }

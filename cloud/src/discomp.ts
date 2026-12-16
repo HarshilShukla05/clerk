@@ -6,6 +6,9 @@ import { segmentsToText } from "./format";
 import type { Transcript } from "./types";
 
 const capacity = { vcpus: 2, memory_gib: 4, disk_gib: 8 };
+/** About 3.5 minutes of checks per call; then the user sends the link again to resume. */
+const MAX_POLLS = 35;
+const POLL_MS = 6000;
 const fleetSchema = z.object({
   fleet_id: z.string().uuid(),
   nodes: z.array(
@@ -204,11 +207,11 @@ export async function privateTranscript(
       .run();
   }
   // A second MCP call resumes the same job, including after a client disconnect.
-  const deadline = Date.now() + 600_000;
-  while (Date.now() < deadline) {
+  // The free plan allows 50 outgoing requests per call: fleet + submit + at most MAX_POLLS checks.
+  for (let poll = 0; poll < MAX_POLLS; poll++) {
     const state = result.parse(await call(user, token, "jobs/" + jobId.parse(job.job_id)));
     if (state.state === "queued" || state.state === "running") {
-      await new Promise((resolve) => setTimeout(resolve, 7000));
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
       continue;
     }
     if (state.state === "failed" || state.exit_code !== 0 || state.stdout_truncated) {
@@ -240,5 +243,5 @@ export async function privateTranscript(
       .run();
     return { transcript, cacheHit: false };
   }
-  throw new ClerkError("TIMEOUT", "The Discomp job is still pending. Send the link again to check it.");
+  throw new ClerkError("TIMEOUT", "Your machine is still working on this video. Send the link again in a minute to get the result.");
 }

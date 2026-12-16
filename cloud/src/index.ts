@@ -5,12 +5,16 @@ import { accountSummary, getUser, upsertGoogleUser } from "./db";
 import type { Env, UserProps } from "./env";
 import { exchangeGoogleCode, googleAuthorizeUrl, newVerifier } from "./google";
 import { handleMcp } from "./mcp";
-import { accountPage, consentPage, legal, message, page, esc } from "./pages";
-import { clearSessionCookie, readCookie, sessionCookie, sessionUserId, sign, verify } from "./session";
+import { accountPage, consentPage, legal, message, newKeyPage, page, esc } from "./pages";
+import { clearSessionCookie, readCookie, sameOrigin, sessionCookie, sessionUserId, sign, verify } from "./session";
 import { billingCheckout, billingWebhook, billingReady } from "./billing";
 import { adminDashboard } from "./admin";
 import { cleanup, guard, recordEvent } from "./guard";
 import { sitePage } from "./site";
+import { nodeStt } from "./nodestt";
+import { createKey, listKeys, revokeKey } from "./apikeys";
+import { handleApi } from "./api";
+import { appRoute } from "./app";
 
 export { Dispatcher } from "./dispatcher";
 
@@ -37,13 +41,20 @@ const defaultHandler = {
     try {
       const site = await sitePage(url.pathname, req.method);
       if (site) return site;
+      const api = await handleApi(req, env, ctx, url.pathname);
+      if (api) return api;
+      const app = await appRoute(req, env, url);
+      if (app) return app;
       switch (`${req.method} ${url.pathname}`) {
+        case "HEAD /privacy":
         case "GET /privacy":
           return legal("privacy");
+        case "HEAD /terms":
         case "GET /terms":
           return legal("terms");
         case "GET /health":
           return new Response("ok");
+        case "HEAD /status":
         case "GET /status": {
           // Cached for 30 s, so a flood of status checks costs almost nothing.
           const cache = (caches as unknown as { default: Cache }).default;
@@ -117,7 +128,8 @@ const defaultHandler = {
           const verifier = newVerifier();
           const state = crypto.randomUUID();
           const exp = Math.floor(Date.now() / 1000) + 600;
-          const next = url.searchParams.get("next") === "own" ? "own" : "account";
+          const nx = url.searchParams.get("next");
+          const next = nx === "app" || nx === "own" ? nx : "account";
           const cookie = await sign(env, `${state}|${verifier}|${exp}|${next}`);
           return new Response(null, {
             status: 302,
@@ -139,7 +151,7 @@ const defaultHandler = {
           const g = await exchangeGoogleCode(env, code, B + WEB_CALLBACK, verifier);
           const user = await upsertGoogleUser(env, g);
           ctx.waitUntil(recordEvent(env, user.isNew ? "signup" : "signin", user.id, "website"));
-          const h = new Headers({ Location: next === "own" ? "/own" : "/account" });
+          const h = new Headers({ Location: next === "app" ? "/app" : next === "own" ? "/own" : "/account" });
           h.append("Set-Cookie", await sessionCookie(env, user.id));
           h.append("Set-Cookie", `${LOGIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
           return new Response(null, { status: 302, headers: h });
@@ -152,7 +164,21 @@ const defaultHandler = {
           if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
           const a = await accountSummary(env, user);
           const flash = url.searchParams.get("upgraded") ? "Thanks! Your plan updates as soon as the payment is confirmed." : undefined;
-          return accountPage(B, user, a.plan, a.used, { billingReady: billingReady(env), own: enabled(env), flash });
+          return accountPage(user, a.plan, a.used, { billingReady: billingReady(env), own: enabled(env), flash, keys: await listKeys(env, user.id) });
+        }
+        case "POST /account/keys": {
+          const uid = await sessionUserId(env, req);
+          const user = uid ? await getUser(env, uid) : null;
+          if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
+          if (!sameOrigin(req, B)) return message("Not allowed", "Open your account page and try again.", 403);
+          const form = await req.formData();
+          if (form.get("op") === "revoke") {
+            await revokeKey(env, user.id, String(form.get("id") ?? ""));
+            return new Response(null, { status: 303, headers: { Location: "/account#keys" } });
+          }
+          const key = await createKey(env, user.id, String(form.get("name") ?? "").trim() || "Shortcut");
+          if (!key) return message("Too many keys", "Delete a key you no longer use, then create a new one.", 400);
+          return newKeyPage(key);
         }
 
         // ---- Billing ----
@@ -181,6 +207,10 @@ const defaultHandler = {
           if (!user || !admins.includes(user.email.toLowerCase())) return message("Not found", "", 404);
           return adminDashboard(env);
         }
+      }
+      if (req.method === "POST" && url.pathname === "/node/stt") {
+        if (!nodeAuthorized(req, env)) return new Response("Unauthorized", { status: 401 });
+        return nodeStt(req, env, url);
       }
       if (req.method === "PUT" && url.pathname.startsWith("/node/upload/")) {
         if (!nodeAuthorized(req, env)) return new Response("Unauthorized", { status: 401 });

@@ -7,6 +7,8 @@ interface NodeAttachment {
   capacity: number;
   version: string;
   connectedAt: number;
+  /** Last real message from the node (hello, progress, done, fail). */
+  lastSeen?: number;
 }
 
 interface Pending {
@@ -25,10 +27,14 @@ export type DispatchOutcome =
 
 /** No message from the node for this long = the job is lost. Progress messages reset it. */
 const IDLE_MS = 90_000;
+/** A node with no ping or message for this long is offline (it pings every 20 s). */
+const STALE_MS = 65_000;
 /** Jobs that wait for a free node slot, at most. More than this: refuse with BUSY. */
 const MAX_QUEUE = 20;
 /** A queued job that gets no slot in this time fails with BUSY. */
 const QUEUE_MS = 120_000;
+// The fetch node reconnects after 1 s and sends buffered results on the new socket.
+const RECONNECT_MS = 5_000;
 
 /**
  * One global coordinator. Fetch nodes keep a WebSocket open to it (outbound
@@ -45,6 +51,25 @@ export class Dispatcher extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    // After a deploy, hibernated node sockets can survive into the new code but stop delivering
+    // jobs (seen twice in production: every new video failed after ~91 s until the node happened
+    // to reconnect). On the first start of a new Worker version, close them so each node
+    // reconnects (after 1 s) to this code. Normal hibernation wake-ups keep the same version.
+    this.ctx.blockConcurrencyWhile(async () => {
+      const version = env.CF_VERSION_METADATA?.id;
+      if (!version) return;
+      const previous = await this.ctx.storage.get<string>("worker_version");
+      if (previous === version) return;
+      await this.ctx.storage.put("worker_version", version);
+      if (!previous) return;
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.close(1012, "Clerk was updated. Reconnect.");
+        } catch {
+          /* already closed */
+        }
+      }
+    });
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -66,12 +91,31 @@ export class Dispatcher extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /**
+   * Live nodes. A node pings every 20 s and Cloudflare answers for us, recording the time.
+   * A machine that sleeps or loses its network can leave its socket looking open for a long
+   * time, so a node with no ping (or message) for STALE_MS is treated as gone and closed.
+   */
   private nodes(): { ws: WebSocket; att: NodeAttachment }[] {
-    return this.ctx
-      .getWebSockets()
-      .filter((ws) => ws.readyState === WebSocket.OPEN)
-      .map((ws) => ({ ws, att: ws.deserializeAttachment() as NodeAttachment }))
-      .filter((n) => n.att);
+    const now = Date.now();
+    const live: { ws: WebSocket; att: NodeAttachment }[] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const att = ws.deserializeAttachment() as NodeAttachment | null;
+      if (!att) continue;
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      const seen = Math.max(pinged, att.lastSeen ?? 0, att.connectedAt);
+      if (now - seen > STALE_MS) {
+        try {
+          ws.close(4001, "No ping from this node. Reconnect.");
+        } catch {
+          /* already closed */
+        }
+        continue;
+      }
+      live.push({ ws, att });
+    }
+    return live;
   }
 
   private load(nodeId: string): number {
@@ -184,10 +228,13 @@ export class Dispatcher extends DurableObject<Env> {
       return;
     }
     const att = ws.deserializeAttachment() as NodeAttachment;
+    // Remember activity at most every 10 s (each write is small, but not free).
+    if (msg.t !== "hello" && (!att.lastSeen || Date.now() - att.lastSeen > 10_000)) ws.serializeAttachment({ ...att, lastSeen: Date.now() });
     switch (msg.t) {
       case "hello":
         ws.serializeAttachment({
           ...att,
+          lastSeen: Date.now(),
           capacity: Math.max(1, Math.min(16, Number(msg.capacity) || 3)),
           version: String(msg.version ?? "?").slice(0, 40),
         });
@@ -234,7 +281,20 @@ export class Dispatcher extends DurableObject<Env> {
     // If the same node already reconnected, its jobs are still running there.
     const stillThere = this.nodes().some((n) => n.att.nodeId === att.nodeId && n.ws !== ws);
     if (stillThere) return;
-    for (const p of this.pending.values()) if (p.nodeId === att.nodeId) this.send(p);
+    for (const p of this.pending.values()) {
+      if (p.nodeId !== att.nodeId) continue;
+      if (this.pick(p.tried)) {
+        this.send(p);
+        continue;
+      }
+      // With no failover node, leave the waiter attached to the original job.
+      // A progress or completion message cancels this timer as usual.
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => {
+        if (this.nodes().some(n => n.att.nodeId === p.nodeId)) this.arm(p);
+        else this.send(p);
+      }, RECONNECT_MS);
+    }
     this.drain();
   }
 

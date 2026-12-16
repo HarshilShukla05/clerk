@@ -218,7 +218,7 @@ it("offers installation only to a user with no enrolled machine and escapes the 
   expect(html).not.toContain(token);
   api.mockResolvedValueOnce(Response.json({ fleet_id: fleetId, nodes: [] }));
   expect(await (await get()).text()).toContain(
-    "https://discomp.cloud/join?app=clerk&#38;return=https://clerk.discomp.cloud/own",
+    "https://discomp.cloud/join",
   );
 });
 

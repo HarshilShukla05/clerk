@@ -4,6 +4,8 @@
  * lets the Worker compute the CSP hash of the page's one inline script, so they never drift.
  */
 import html from "../../design/landing/index.html";
+import logo from "../assets/icon-512.png";
+import { LOGO_PATH } from "./pages";
 import favicon from "../../design/landing/favicon.svg";
 import og from "../../design/landing/og.png";
 import cook from "../../design/landing/peeps/cook.svg";
@@ -70,8 +72,9 @@ export async function sitePage(path: string, method: string): Promise<Response |
   if (path === "/favicon.svg") return svg(favicon, 86400);
   const m = path.match(/^\/peeps\/([a-z-]+)\.svg$/);
   if (m && PEEPS[m[1]]) return svg(PEEPS[m[1]], 604800);
-  if (path === "/og.png") {
-    return new Response(og, { headers: { ...common, "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+  if (path === "/favicon.ico") return new Response(null, { status: 301, headers: { Location: LOGO_PATH } });
+  if (path === LOGO_PATH || path === "/og.png") {
+    return new Response(path === LOGO_PATH ? logo : og, { headers: { ...common, "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
   }
   return null;
 }

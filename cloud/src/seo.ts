@@ -3,7 +3,7 @@
  * the short guide pages that answer the searches Clerk should win.
  * The site config for the daily audit lives in the kit repo (components/seo/sites/clerk.discomp.cloud.json).
  */
-import { CSS, esc } from "./pages";
+import { CSS, esc, ICON_LINK, LOGO_PATH } from "./pages";
 
 export const SITE = "https://clerk.discomp.cloud";
 /** Bump when a page's text changes, so sitemap lastmod stays honest. */
@@ -19,7 +19,7 @@ const ORG = {
   name: "Clerk",
   alternateName: ["Clerk for Claude"],
   url: `${SITE}/`,
-  logo: `${SITE}/app/icon-512.png`,
+  logo: `${SITE}${LOGO_PATH}`,
   image: `${SITE}/og.png`,
   description:
     "Clerk turns public video links into transcripts you can copy in your browser or use in Claude.",
@@ -32,7 +32,14 @@ const ORG = {
   },
 };
 
-const WEBSITE = { "@id": `${SITE}/#website`, "@type": "WebSite", name: "Clerk", url: `${SITE}/`, publisher: { "@id": `${SITE}/#organization` } };
+const WEBSITE = {
+  "@id": `${SITE}/#website`,
+  "@type": "WebSite",
+  name: ORG.name,
+  alternateName: new URL(SITE).hostname,
+  url: ORG.url,
+  publisher: { "@id": ORG["@id"] },
+};
 
 const APP = {
   "@id": `${SITE}/#software`,
@@ -223,7 +230,7 @@ function guidePage(g: Guide, action: string): string {
 <title>${esc(g.title)} | Clerk</title>
 <meta name="description" content="${esc(g.description)}">
 <link rel="canonical" href="${url}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+${ICON_LINK}
 <meta property="og:type" content="article"><meta property="og:site_name" content="Clerk">
 <meta property="og:title" content="${esc(g.title)}"><meta property="og:description" content="${esc(g.description)}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}/og.png">

@@ -20,7 +20,7 @@ export function extractUrl(input: unknown): string | null {
 const STATUS: Record<string, number> = {
   BAD_URL: 400, UNSUPPORTED: 400, NOT_SIGNED_IN: 401, QUOTA: 429, RATE_LIMITED: 429, TOO_LONG: 413,
   LOGIN_REQUIRED: 422, NOT_FOUND: 404, NO_SPEECH: 422, NO_NODES: 503, BUSY: 503, STT_UNAVAILABLE: 503,
-  TIMEOUT: 504, FETCH_FAILED: 502, STT_FAILED: 502, INTERNAL: 500,
+  TIMEOUT: 504, FETCH_FAILED: 502, STT_FAILED: 502, DISPATCH_INTERRUPTED: 503, INTERNAL: 500,
 };
 
 /** The caller's user id: an API key (Bearer clk_…), or the website session for Clerk's own app. */
@@ -67,7 +67,13 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
 
   if (req.method === "OPTIONS") return new Response(null, { status: 405, headers: noStore });
   const userId = await caller(req, env, ctx);
-  if (!userId) return fail("NOT_SIGNED_IN", "Missing or wrong API key. Create one at clerk.discomp.cloud/account.");
+  if (!userId)
+    return fail(
+      "NOT_SIGNED_IN",
+      req.headers.get("X-Clerk-App") === "1"
+        ? "Sign in to Clerk first, then tap Get text."
+        : "Missing or wrong API key. Create one at clerk.discomp.cloud/account.",
+    );
 
   if (path === "/api/me" && req.method === "GET") {
     const user = await getUser(env, userId);
@@ -84,7 +90,7 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
     try {
       const { transcript: t, cacheHit } = await getTranscript(env, ctx, userId, link, { lang });
       if (asText) {
-        return new Response(t.text || "(No speech found in this video.)", { headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" } });
+        return new Response(t.text, { headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" } });
       }
       return Response.json(
         {

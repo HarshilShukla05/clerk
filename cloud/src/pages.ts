@@ -7,7 +7,7 @@ import { PLANS } from "./plans";
 
 export const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const CSS = `
+export const CSS = `
 :root{--bg:#faf7f2;--fg:#16141f;--mute:#6b6878;--line:#e6e1d8;--acc:#3355ff;--card:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#ecebe6;--mute:#a19f98;--line:#2e2d2a;--acc:#8fa2ff;--card:#1e1e1c}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -21,14 +21,14 @@ code,.url{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:v
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;font-size:14px}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:40px}header b{font-size:1.1rem}`;
 
-export function page(title: string, body: string, status = 200, headers?: HeadersInit, extraCss = ""): Response {
+export function page(title: string, body: string, status = 200, headers?: HeadersInit, extraCss = "", head = ""): Response {
   const h = new Headers(headers);
   h.set("Content-Type", "text/html; charset=utf-8");
   h.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'");
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "no-referrer");
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}${extraCss}</style></head><body><main>${body}</main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${head}<style>${CSS}${extraCss}</style></head><body><main>${body}</main></body></html>`,
     { status, headers: h },
   );
 }
@@ -96,7 +96,25 @@ export function legal(kind: "privacy" | "terms"): Response {
       ? `<h1>Privacy</h1><p>We store your Google account id, email, name and picture to run your account, and a log of the links you send (for limits, debugging and abuse prevention) for 30 days.</p>
 <p>Transcripts of public videos are cached and may be served to other users who send the same link. We do not sell data. Payments are handled by our payment provider. To delete your account, email us from your Google address.</p>`
       : `<h1>Terms</h1><p>Use Clerk only for content you have the right to access and process. You are responsible for how you use transcripts. The service is provided as is, without warranty. We may limit or end access for abuse.</p>`;
-  return page(kind === "privacy" ? "Privacy" : "Terms", `${nav(false)}${body}`);
+  const title = kind === "privacy" ? "Privacy policy | Clerk" : "Terms of use | Clerk";
+  const desc =
+    kind === "privacy"
+      ? "What Clerk, the video transcript connector for Claude, stores about you, how long it keeps it and how to delete your account."
+      : "The terms for using Clerk, the connector that turns public video links into transcripts for Claude.";
+  const url = `https://clerk.discomp.cloud/${kind}`;
+  const head =
+    `<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><link rel="icon" href="/favicon.svg" type="image/svg+xml">` +
+    `<meta property="og:type" content="website"><meta property="og:site_name" content="Clerk"><meta property="og:title" content="${esc(title)}">` +
+    `<meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="https://clerk.discomp.cloud/og.png">` +
+    `<meta name="twitter:card" content="summary"><script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: title,
+      url,
+      description: desc,
+      isPartOf: { "@id": "https://clerk.discomp.cloud/#website" },
+    })}</script>`;
+  return page(title, `${nav(false)}${body}`, 200, undefined, "", head);
 }
 
 /** Shown once, right after a key is created. */

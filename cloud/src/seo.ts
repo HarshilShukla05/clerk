@@ -13,13 +13,15 @@ const MCP_URL = `${SITE}/mcp`;
 /** Paths that are for signed-in people or apps, not for search. */
 const PRIVATE = ["/app", "/account", "/admin", "/authorize", "/login", "/api/", "/mcp", "/oauth/", "/auth/"];
 
+const LOGO_PATH = "/app/icon-512.png";
+
 const ORG = {
   "@id": `${SITE}/#organization`,
   "@type": "Organization",
   name: "Clerk",
   alternateName: ["Clerk for Claude"],
   url: `${SITE}/`,
-  logo: `${SITE}/app/icon-512.png`,
+  logo: `${SITE}${LOGO_PATH}`,
   image: `${SITE}/og.png`,
   description:
     "Clerk is a connector for Claude that turns a public video link (Instagram reel, YouTube Short or video, X video, LinkedIn video, podcast episode) into its full transcript, so the AI can read the video.",
@@ -202,7 +204,7 @@ ${g.faq.map(([q, a]) => `<p><b>${esc(q)}</b><br>${a}</p>`).join("")}
 }
 
 function robots(): string {
-  const rules = ["Allow: /", ...PRIVATE.map((p) => `Disallow: ${p}`)].join("\n");
+  const rules = ["Allow: /", `Allow: ${LOGO_PATH}$`, ...PRIVATE.map((p) => `Disallow: ${p}`)].join("\n");
   const answer = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "DuckAssistBot"];
   // ai-train is left out on purpose: allowing or blocking model training is the owner's call.
   return `User-agent: *\nContent-Signal: search=yes, ai-input=yes\n${rules}\n\n# Search and AI-answer crawlers: welcome\n${answer

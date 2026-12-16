@@ -23,7 +23,7 @@ import { run } from "./run.js";
 import { parseSubtitles } from "./vtt.js";
 import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, proxyFor, toMeta, type RawInfo } from "./ytdlp.js";
 
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const CLERK_URL = (process.env.CLERK_URL || "").replace(/\/$/, "");
 const TOKEN = process.env.NODE_TOKEN || "";
 const NODE_ID = (process.env.NODE_ID || hostname()).replace(/[^\w.-]/g, "").slice(0, 64);
@@ -116,6 +116,11 @@ function send(obj: unknown) {
   else outbox.push(s);
 }
 
+/** A connection attempt that has not opened in this time is dropped and retried. */
+const CONNECT_TIMEOUT_MS = 15_000;
+/** No "pong" for this long: the connection is dead even if the socket still looks open. */
+const PONG_TIMEOUT_MS = 60_000;
+
 function connect() {
   const wsUrl = CLERK_URL.replace(/^http/, "ws") + `/node/connect?id=${encodeURIComponent(NODE_ID)}`;
   log(`connecting to ${wsUrl}`);
@@ -123,14 +128,29 @@ function connect() {
   const sock = new WebSocket(wsUrl, { headers: { Authorization: `Bearer ${TOKEN}` } } as any);
   ws = sock;
   let ping: NodeJS.Timeout | undefined;
+  let lastPong = Date.now();
+  // Without this, an attempt whose handshake never completes waits forever: no open, no close,
+  // no retry. The service may even list the node as online while it never receives a job.
+  const openTimer = setTimeout(() => {
+    if (sock.readyState !== WebSocket.OPEN) reconnect("no answer in 15 s");
+  }, CONNECT_TIMEOUT_MS);
   sock.addEventListener("open", () => {
+    clearTimeout(openTimer);
     log("connected");
     backoff = 1000;
+    lastPong = Date.now();
     sock.send(JSON.stringify({ t: "hello", version: VERSION, capacity: CAPACITY }));
     while (outbox.length) sock.send(outbox.shift()!);
-    ping = setInterval(() => sock.readyState === WebSocket.OPEN && sock.send("ping"), 20_000);
+    ping = setInterval(() => {
+      if (Date.now() - lastPong > PONG_TIMEOUT_MS) {
+        reconnect("no pong in 60 s");
+        return;
+      }
+      if (sock.readyState === WebSocket.OPEN) sock.send("ping");
+    }, 20_000);
   });
   sock.addEventListener("message", (ev) => {
+    lastPong = Date.now();
     const data = String(ev.data);
     if (data === "pong") return;
     let msg: any;
@@ -141,23 +161,22 @@ function connect() {
     }
     if (msg.t === "job") void handle(msg.job as Job);
   });
-  const reconnect = (why: string) => {
+  function reconnect(why: string) {
+    clearTimeout(openTimer);
     clearInterval(ping);
     if (ws !== sock) return;
     ws = null;
-    log(`disconnected (${why}); retry in ${backoff} ms`);
-    setTimeout(connect, backoff);
-    backoff = Math.min(backoff * 2, 30_000);
-  };
-  sock.addEventListener("close", (ev) => reconnect(`close ${ev.code}`));
-  sock.addEventListener("error", () => {
     try {
       sock.close();
     } catch {
       /* ignore */
     }
-    reconnect("error");
-  });
+    log(`disconnected (${why}); retry in ${backoff} ms`);
+    setTimeout(connect, backoff);
+    backoff = Math.min(backoff * 2, 30_000);
+  }
+  sock.addEventListener("close", (ev) => reconnect(`close ${ev.code}`));
+  sock.addEventListener("error", () => reconnect("error"));
 }
 
 // ---------- jobs ----------

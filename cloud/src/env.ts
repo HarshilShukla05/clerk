@@ -14,6 +14,8 @@ export interface Env {
   UNAVAILABLE_SITES?: string;
   MONITORED_NODE?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
+  /** Worker version metadata (wrangler version_metadata binding). */
+  CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };
   USER_RATE?: RateLimit;
   /** Per-IP limit for sign-in and OAuth endpoints that need no token. */
   AUTH_RATE?: RateLimit;

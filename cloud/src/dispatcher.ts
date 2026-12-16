@@ -47,6 +47,25 @@ export class Dispatcher extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    // After a deploy, hibernated node sockets can survive into the new code but stop delivering
+    // jobs (seen twice in production: every new video failed after ~91 s until the node happened
+    // to reconnect). On the first start of a new Worker version, close them so each node
+    // reconnects (after 1 s) to this code. Normal hibernation wake-ups keep the same version.
+    this.ctx.blockConcurrencyWhile(async () => {
+      const version = env.CF_VERSION_METADATA?.id;
+      if (!version) return;
+      const previous = await this.ctx.storage.get<string>("worker_version");
+      if (previous === version) return;
+      await this.ctx.storage.put("worker_version", version);
+      if (!previous) return;
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.close(1012, "Clerk was updated. Reconnect.");
+        } catch {
+          /* already closed */
+        }
+      }
+    });
   }
 
   async fetch(request: Request): Promise<Response> {

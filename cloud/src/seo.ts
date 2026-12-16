@@ -3,7 +3,7 @@
  * the short guide pages that answer the searches Clerk should win.
  * The site config for the daily audit lives in the kit repo (components/seo/sites/clerk.discomp.cloud.json).
  */
-import { CSS, esc } from "./pages";
+import { CSS, esc, ICON_LINK, LOGO_PATH } from "./pages";
 
 export const SITE = "https://clerk.discomp.cloud";
 /** Bump when a page's text changes, so sitemap lastmod stays honest. */
@@ -12,8 +12,6 @@ const MCP_URL = `${SITE}/mcp`;
 
 /** Paths that are for signed-in people or apps, not for search. */
 const PRIVATE = ["/app", "/account", "/admin", "/authorize", "/login", "/api/", "/mcp", "/oauth/", "/auth/"];
-
-const LOGO_PATH = "/app/icon-512.png";
 
 const ORG = {
   "@id": `${SITE}/#organization`,
@@ -34,7 +32,14 @@ const ORG = {
   },
 };
 
-const WEBSITE = { "@id": `${SITE}/#website`, "@type": "WebSite", name: "Clerk", url: `${SITE}/`, publisher: { "@id": `${SITE}/#organization` } };
+const WEBSITE = {
+  "@id": `${SITE}/#website`,
+  "@type": "WebSite",
+  name: ORG.name,
+  alternateName: new URL(SITE).hostname,
+  url: ORG.url,
+  publisher: { "@id": ORG["@id"] },
+};
 
 const APP = {
   "@id": `${SITE}/#software`,
@@ -225,7 +230,7 @@ function guidePage(g: Guide, action: string): string {
 <title>${esc(g.title)} | Clerk</title>
 <meta name="description" content="${esc(g.description)}">
 <link rel="canonical" href="${url}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+${ICON_LINK}
 <meta property="og:type" content="article"><meta property="og:site_name" content="Clerk">
 <meta property="og:title" content="${esc(g.title)}"><meta property="og:description" content="${esc(g.description)}">
 <meta property="og:url" content="${url}"><meta property="og:image" content="${SITE}/og.png">
@@ -250,7 +255,7 @@ ${g.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${a}</p>`).join("")}
 }
 
 function robots(): string {
-  const rules = ["Allow: /", `Allow: ${LOGO_PATH}$`, ...PRIVATE.map((p) => `Disallow: ${p}`)].join("\n");
+  const rules = ["Allow: /", ...PRIVATE.map((p) => `Disallow: ${p}`)].join("\n");
   const answer = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "DuckAssistBot"];
   // ai-train is left out on purpose: allowing or blocking model training is the owner's call.
   return `User-agent: *\nContent-Signal: search=yes, ai-input=yes\n${rules}\n\n# Search and AI-answer crawlers: welcome\n${answer

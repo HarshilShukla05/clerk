@@ -271,6 +271,22 @@ try {
   assert.equal((await withKey(reel)).status(), 401);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   await page.goto(base + "/#connect");
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href");
+  const png = await context.request.get(base + icon);
+  assert.equal(png.status(), 200);
+  assert.equal(png.headers()["content-type"], "image/png");
+  const bytes = await png.body();
+  assert.equal(bytes.toString("hex", 0, 8), "89504e470d0a1a0a");
+  assert.equal(bytes.readUInt32BE(16), 512);
+  assert.equal(bytes.readUInt32BE(20), 512);
+  assert.deepEqual(bytes, await (await context.request.get(base + "/app/icon-512.png")).body());
+  const fallback = await context.request.get(base + "/favicon.ico", { maxRedirects: 0 });
+  assert.equal(fallback.status(), 301);
+  assert.equal(fallback.headers().location, icon);
+  assert.equal(await page.locator(".copybox").evaluateAll(boxes =>
+    boxes.length > 0 && boxes.every(box => box.closest("[data-nosnippet]"))), true);
+  assert(await page.locator(".hero-copy .sub:not([data-nosnippet])").isVisible());
+  console.log("ok - public Clerk favicon, fallback and snippet exclusions");
   assert(await page.locator('#connect a[href="/app"]').isVisible());
   await page.click('#connect a[href="/developers"]');
   assert.equal(await page.locator('link[rel="manifest"]').count(), 0);

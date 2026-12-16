@@ -90,6 +90,9 @@ export function message(title: string, text: string, status = 400): Response {
   return page(title, `${nav(false)}<h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="/">Back to Clerk</a></p>`, status);
 }
 
+export const LOGO_PATH = "/favicon.png";
+export const ICON_LINK = `<link rel="icon" href="${LOGO_PATH}" type="image/png" sizes="512x512">`;
+
 export function legal(kind: "privacy" | "terms"): Response {
   const body =
     kind === "privacy"
@@ -103,7 +106,7 @@ export function legal(kind: "privacy" | "terms"): Response {
       : "The terms for using Clerk, the connector that turns public video links into transcripts for Claude.";
   const url = `https://clerk.discomp.cloud/${kind}`;
   const head =
-    `<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}"><link rel="icon" href="/favicon.svg" type="image/svg+xml">` +
+    `<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">${ICON_LINK}` +
     `<meta property="og:type" content="website"><meta property="og:site_name" content="Clerk"><meta property="og:title" content="${esc(title)}">` +
     `<meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="https://clerk.discomp.cloud/og.png">` +
     `<meta name="twitter:card" content="summary"><script type="application/ld+json">${JSON.stringify({

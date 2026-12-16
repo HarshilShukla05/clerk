@@ -222,6 +222,18 @@ it("does not enable a pilot with only one setting", async () => {
   expect(api).not.toHaveBeenCalled();
 });
 
+it.each([
+  [{ internet_available: false }, "online, but internet jobs are off. Press Allow internet jobs"],
+  [{ free: { ...node.free, vcpus: 1 } }, "online, but busy or too small right now"],
+  [{}, "online and ready"],
+])("tells the owner how to make a machine ready %o", async (change, text) => {
+  const { env } = fixture({ ...node, ...change });
+  await connect(env, user, token);
+  const cookie = (await sessionCookie(env, user.id)).split(";")[0];
+  const html = await (await ownPage(env, new Request(env.PUBLIC_URL + "/own", { headers: { cookie } }))).text();
+  expect(html).toContain("MacBook is " + text);
+});
+
 it("offers installation only to a user with no enrolled machine and escapes the machine name", async () => {
   const { env, api } = fixture({ ...node, name: "<b>Mac</b>", online: false });
   await connect(env, user, token);

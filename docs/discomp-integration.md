@@ -86,11 +86,16 @@ its owner's links. Its results never enter Clerk's shared cache.
    Set DISCOMP_IMAGE to the repository and tested per-CPU manifest digests.
    The syntax is `registry/path@x86_64=sha256:<64 hex digits>,aarch64=sha256:<64 hex digits>`.
    Omit untested CPUs. Omit DISCOMP_IMAGE to disable the pilot.
-4. Open /own and connect a separate Discomp key for the same Google account.
+4. On discomp.cloud/machines, press "Allow internet jobs" for an installed private
+   Linux machine. /v1/fleet shows `internet_available: true` within about a minute.
+   Mac machines cannot run internet jobs yet. Jobs download from the owner's own IP.
+   discomp live since 0.1.8 (2026-12-16). On a machine upgraded into 0.1.8 the
+   settings timer can stay off, so a consent change may need a manual sync there.
+5. Open /own and connect a separate Discomp key for the same Google account.
    A key has general consumer access. OAuth for apps is pending. The Worker binds
    each encrypted key to the user, subject and fleet. Keep the secret until all
    accounts disconnect or you migrate the stored keys.
-5. Check two users, an offline machine, a busy guard, a lost submit response and
+6. Check two users, an offline machine, a busy guard, a lost submit response and
    a repeated link. Disconnect and confirm that the link and private rows are gone.
    Revoke the key in Discomp. Disconnect does not cancel a running job.
 

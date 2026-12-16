@@ -7,6 +7,7 @@ import { sameOrigin, sessionUserId } from "./session";
 
 // discomp has no return link to apps yet, so the page tells the user to come back here.
 const join = "https://discomp.cloud/join";
+const machinesPage = "https://discomp.cloud/machines";
 
 export async function ownPage(env: Env, request: Request) {
   const render = (content: string, status = 200) =>
@@ -42,10 +43,11 @@ export async function ownPage(env: Env, request: Request) {
           `<div class="card"><h2>Connect Discomp</h2>
       <ol>
       <li>Open <a href="${esc(join)}" target="_blank" rel="noreferrer">discomp.cloud/join</a> and sign in with Google, <b>with this same Google account</b>.</li>
-      <li>Accept the Private Fleet agreement and connect the computer you want Clerk to use.</li>
+      <li>Accept the Private Fleet agreement and connect the computer you want Clerk to use. It must be a Linux computer for now.</li>
+      <li>On <a href="${esc(machinesPage)}" target="_blank" rel="noreferrer">discomp.cloud/machines</a>, press <b>Allow internet jobs</b> for that computer. Clerk needs it to download the video.</li>
       <li>Under <b>API keys</b>, create a key just for Clerk. It is shown once. Come back here and paste it below.</li>
       </ol>
-      <p class="mute">The key gives access to your fleet and its job results. Clerk stores it encrypted and only runs transcript jobs with it. You can revoke it in Discomp at any time.</p>
+      <p class="mute">Videos download through your own internet connection. The key gives access to your fleet and its job results. Clerk stores it encrypted and only runs transcript jobs with it. You can revoke it in Discomp at any time.</p>
       <form method="post" action="/own"><label>Discomp API key <input name="key" type="password" autocomplete="off" required maxlength="51"></label>
       <p><button class="btn" name="action" value="connect">Allow Clerk to run jobs on your machines</button></p></form></div>`,
       );
@@ -56,7 +58,10 @@ export async function ownPage(env: Env, request: Request) {
           ? "offline"
           : eligible(n, env.DISCOMP_IMAGE!)
             ? "online and ready"
-            : "online, but not ready: it needs free capacity (2 CPUs, 4 GB) and internet access for jobs turned on in Discomp";
+            : !n.internet_available
+              ? `online, but internet jobs are off. Press Allow internet jobs for it on <a href="${esc(machinesPage)}" target="_blank" rel="noreferrer">discomp.cloud/machines</a>. Mac computers cannot run internet jobs yet`
+              : "online, but busy or too small right now: Clerk needs 2 free CPUs, 4 GB of memory and 8 GB of disk";
+        // status is our own fixed text; only the machine name comes from Discomp.
         return `<li>${esc(n.name)} is ${status}.</li>`;
       })
       .join("");

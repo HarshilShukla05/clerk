@@ -23,12 +23,15 @@ import { run } from "./run.js";
 import { parseSubtitles } from "./vtt.js";
 import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, proxyFor, toMeta, type RawInfo } from "./ytdlp.js";
 
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const CLERK_URL = (process.env.CLERK_URL || "").replace(/\/$/, "");
 const TOKEN = process.env.NODE_TOKEN || "";
 const NODE_ID = (process.env.NODE_ID || hostname()).replace(/[^\w.-]/g, "").slice(0, 64);
 const CAPACITY = Number(process.env.NODE_CAPACITY || 3);
 const PART_SECONDS = 300;
+/** Speech-to-text order. Default: this machine first (GPU nodes such as trinity), then Workers AI. */
+const STT_ORDER = (process.env.STT_ORDER || (process.env.LOCAL_STT === "1" ? "local,worker" : "worker"))
+  .split(",").map((x) => x.trim()).filter((x) => x === "local" || x === "worker");
 const localStt = process.env.LOCAL_STT === "1" ? new LocalStt(undefined, undefined, (...a) => log(...a)) : null;
 
 interface Job {
@@ -194,6 +197,29 @@ async function upload(jobId: string, idx: number, path: string) {
   }
 }
 
+/** Workers AI Whisper through the service (POST /node/stt), one 5-minute part at a time. */
+async function workerStt(parts: { path: string; offset: number }[], lang?: string) {
+  const segments: { start: number; end: number; text: string }[] = [];
+  let language: string | undefined;
+  let engine = "workers-ai";
+  for (const part of parts) {
+    const body = (await readFile(part.path)).toString("base64");
+    const q = lang && /^[a-z]{2,3}/i.test(lang) ? `?lang=${encodeURIComponent(lang.split(/[-_]/)[0])}` : "";
+    const res = await fetch(`${CLERK_URL}/node/stt${q}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "text/plain" },
+      body,
+      signal: AbortSignal.timeout(120_000),
+    });
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; language?: string; engine?: string; segments?: { start: number; end: number; text: string }[] };
+    if (!res.ok || !j.ok) throw new Error(`HTTP ${res.status}: ${j.error ?? "no answer"}`);
+    language ??= j.language ?? undefined;
+    engine = j.engine ?? engine;
+    for (const s of j.segments ?? []) segments.push({ start: s.start + part.offset, end: s.end + part.offset, text: s.text });
+  }
+  return { language, segments, engine };
+}
+
 async function audioDuration(path: string): Promise<number> {
   try {
     const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path], 30_000);
@@ -260,8 +286,11 @@ async function handle(job: Job) {
     }
 
     // Without cloud speech-to-text this node must transcribe: refuse early if it cannot.
+    // Speech-to-text, in STT_ORDER: "local" (this machine's Whisper) and "worker" (Workers AI
+    // through the service, for nodes without a GPU). The first step that answers wins.
     const mustLocal = job.cloudStt === false;
-    if (mustLocal && !localStt?.isReady()) {
+    const canWorker = STT_ORDER.includes("worker");
+    if (mustLocal && !localStt?.isReady() && !canWorker) {
       throw new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
     }
     progress("audio");
@@ -273,23 +302,35 @@ async function handle(job: Job) {
     }
     const total = meta.duration || (await audioDuration(join(dir, "audio.mp3")));
     if (total && total > job.maxDurationSec) throw tooLong(total, job.maxDurationSec, "audio");
-    if (localStt && (mustLocal ? localStt.isReady() : localStt.accepts())) {
-      progress("transcribe-local");
+    const outMeta = { ...slimMeta, duration: slimMeta.duration ?? (total || undefined) };
+    const failures: string[] = [];
+    for (let i = 0; i < STT_ORDER.length; i++) {
+      const step = STT_ORDER[i];
+      const last = i === STT_ORDER.length - 1 && mustLocal;
       try {
-        const stt = await localStt.transcribe(join(dir, "audio.mp3"), total || 60, job.lang);
-        send({
-          t: "done",
-          id: job.id,
-          result: { meta: { ...slimMeta, duration: slimMeta.duration ?? (total || undefined) }, stt: { language: stt.language, segments: stt.segments, engine: localStt.info } },
-        });
-        log(`job ${job.id} local-stt ${Date.now() - t0} ms ${job.url}`);
-        return;
+        if (step === "local" && localStt && (last ? localStt.isReady() : localStt.accepts())) {
+          progress("transcribe-local");
+          const stt = await localStt.transcribe(join(dir, "audio.mp3"), total || 60, job.lang);
+          send({ t: "done", id: job.id, result: { meta: outMeta, stt: { language: stt.language, segments: stt.segments, engine: localStt.info } } });
+          log(`job ${job.id} local-stt ${Date.now() - t0} ms ${job.url}`);
+          return;
+        }
+        if (step === "worker") {
+          progress("transcribe-worker");
+          const stt = await workerStt(parts, job.lang);
+          send({ t: "done", id: job.id, result: { meta: outMeta, stt: { language: stt.language, segments: stt.segments, engine: stt.engine } } });
+          log(`job ${job.id} worker-stt ${Date.now() - t0} ms ${job.url}`);
+          return;
+        }
       } catch (e) {
-        if (mustLocal) throw new JobError("STT_FAILED", `Speech-to-text failed: ${(e as Error).message.slice(0, 200)}`, true);
-        log(`local stt failed, uploading instead: ${(e as Error).message.slice(0, 200)}`);
+        failures.push(`${step}: ${(e as Error).message.slice(0, 160)}`);
+        log(`stt step ${step} failed: ${(e as Error).message.slice(0, 200)}`);
       }
-    } else if (mustLocal) {
-      throw new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
+    }
+    if (mustLocal) {
+      throw failures.length
+        ? new JobError("STT_FAILED", "Speech-to-text failed. Try again in a few minutes.", true)
+        : new JobError("STT_UNAVAILABLE", "Speech-to-text is not available right now. Try again in a few minutes.", true);
     }
     progress("upload");
     await Promise.all(parts.map((p, i) => upload(job.id, i, p.path)));
@@ -328,7 +369,7 @@ if (!CLERK_URL || !TOKEN) {
   console.error("Set CLERK_URL and NODE_TOKEN.");
   process.exit(2);
 }
-log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"} site-proxy=${config.sitesProxy ? config.proxySites.join("+") || "none" : "none"} local-stt=${localStt ? "on" : "off"}`);
+log(`clerk fetch node ${VERSION} id=${NODE_ID} capacity=${CAPACITY} proxy=${config.proxy ? "yes" : "no"} site-proxy=${config.sitesProxy ? config.proxySites.join("+") || "none" : "none"} local-stt=${localStt ? "on" : "off"} stt-order=${STT_ORDER.join(">")}`);
 localStt?.start();
 await updateYtdlp();
 setInterval(updateYtdlp, 24 * 3600 * 1000);

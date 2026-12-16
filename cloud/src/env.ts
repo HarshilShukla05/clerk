@@ -12,6 +12,7 @@ export interface Env {
   CLOUD_STT?: string;
   /** Comma-separated sites to refuse at once, e.g. "tiktok.com" while no node can reach it. */
   UNAVAILABLE_SITES?: string;
+  MONITORED_NODE?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
   USER_RATE?: RateLimit;
   /** Per-IP limit for sign-in and OAuth endpoints that need no token. */

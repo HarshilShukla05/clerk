@@ -85,3 +85,17 @@ npm test                                             # unit tests
 URLS="https://streamable.com/moo=>whisper" MERGE_URL="https://streamable.com/moo?m=1" npm run test:e2e
 node test/blackhole-node.mjs &                       # a node that drops jobs: proves failover
 ```
+
+### Share app regression checks
+
+Use Node 22.13+ or Node 24 for the SQLite-backed tests. From `cloud/`, install dependencies, apply the local migrations and start fake Google and the test Worker as shown above. Run these tests with no other fetch node attached to the local Worker. The browser test provides its own WebSocket node and a fresh fake account.
+
+```bash
+npm run check
+npm test
+npx playwright install chromium
+npm run test:share
+python3 -B ../scripts/test_local_whisper.py
+```
+
+Set `CHROMIUM_PATH` to use an existing Chromium executable. The browser test uses a mobile viewport, the local Worker and a simulated outgoing share menu. Follow the [Android device and release checks](../docs/backlog.md) for the actual Instagram chooser, trinity, historical quota review and monitoring.

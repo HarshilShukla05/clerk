@@ -157,7 +157,7 @@ const defaultHandler = {
           if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
           const a = await accountSummary(env, user);
           const flash = url.searchParams.get("upgraded") ? "Thanks! Your plan updates as soon as the payment is confirmed." : undefined;
-          return accountPage(B, user, a.plan, a.used, { billingReady: billingReady(env), flash, keys: await listKeys(env, user.id) });
+          return accountPage(user, a.plan, a.used, { billingReady: billingReady(env), flash, keys: await listKeys(env, user.id) });
         }
         case "POST /account/keys": {
           const uid = await sessionUserId(env, req);

@@ -16,12 +16,34 @@ function cacheKey(id: string, opts: GetOptions) {
 
 export async function readCached(env: Env, key: string): Promise<Transcript | null> {
   const row = await env.DB.prepare(`SELECT body FROM transcript_bodies WHERE key = ?1`).bind(key).first<{ body: string }>();
-  return row ? (JSON.parse(row.body) as Transcript) : null;
+  if (!row) return null;
+  const cached = JSON.parse(row.body) as Transcript;
+  // Treat historical empty results as misses even before the D1 cleanup.
+  return typeof cached?.text === "string" && cached.text.trim() ? cached : null;
 }
 
 /** The service transcribes audio itself only with R2 (for audio parts) and Workers AI. */
 export function cloudSttAvailable(env: Env): boolean {
   return !!env.STORE && !!env.AI && env.CLOUD_STT !== "0";
+}
+
+// A reset can break an in-flight RPC. Only repeat the fetch, before any
+// usage or cache writes. A fresh job id isolates late results and R2 parts.
+async function dispatch(env: Env, job: FetchJob) {
+  const id = env.DISPATCHER.idFromName("global");
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await env.DISPATCHER.get(id).dispatch(job);
+    } catch (error) {
+      const failure = error as { overloaded?: boolean; retryable?: boolean; message?: string };
+      if (failure?.overloaded) throw new ClerkError("BUSY", "Clerk is busy. Try again in a minute.");
+      if (!failure?.retryable && !failure?.message?.includes("Durable Object reset because its code was updated")) throw error;
+      if (attempt > 0) throw new ClerkError("DISPATCH_INTERRUPTED", "Clerk lost its connection. Try again in a minute. Your quota hasn’t changed.");
+      console.warn("Dispatcher connection interrupted, retrying once");
+      await new Promise(resolve => setTimeout(resolve, 1500 + Math.random() * 500));
+      job = { ...job, id: crypto.randomUUID() };
+    }
+  }
 }
 
 /**
@@ -96,8 +118,7 @@ export async function getTranscript(
       mergeKey: `${key}|${acct.plan.maxDurationSec}`,
       cloudStt: cloudSttAvailable(env),
     };
-    const stub = env.DISPATCHER.get(env.DISPATCHER.idFromName("global"));
-    const out = await stub.dispatch(job);
+    const out = await dispatch(env, job);
     nodeId = out.nodeId;
     if (!out.ok) {
       if (out.code === "TOO_LONG" && out.duration) {
@@ -153,6 +174,10 @@ export async function getTranscript(
       throw new ClerkError("NO_SPEECH", "The video has no captions and no audio track.");
     }
 
+    // Use the normal failure path for every caller, including search and the Shortcut.
+    if (!transcript.text.trim()) {
+      throw new ClerkError("NO_SPEECH", "No words found in this video. Music can obscure the vocals. Your monthly limit hasn’t changed.");
+    }
     const k = key;
     ctx.waitUntil(
       Promise.all([

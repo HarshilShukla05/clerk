@@ -29,6 +29,8 @@ const IDLE_MS = 90_000;
 const MAX_QUEUE = 20;
 /** A queued job that gets no slot in this time fails with BUSY. */
 const QUEUE_MS = 120_000;
+// The fetch node reconnects after 1 s and sends buffered results on the new socket.
+const RECONNECT_MS = 5_000;
 
 /**
  * One global coordinator. Fetch nodes keep a WebSocket open to it (outbound
@@ -234,7 +236,20 @@ export class Dispatcher extends DurableObject<Env> {
     // If the same node already reconnected, its jobs are still running there.
     const stillThere = this.nodes().some((n) => n.att.nodeId === att.nodeId && n.ws !== ws);
     if (stillThere) return;
-    for (const p of this.pending.values()) if (p.nodeId === att.nodeId) this.send(p);
+    for (const p of this.pending.values()) {
+      if (p.nodeId !== att.nodeId) continue;
+      if (this.pick(p.tried)) {
+        this.send(p);
+        continue;
+      }
+      // With no failover node, leave the waiter attached to the original job.
+      // A progress or completion message cancels this timer as usual.
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => {
+        if (this.nodes().some(n => n.att.nodeId === p.nodeId)) this.arm(p);
+        else this.send(p);
+      }, RECONNECT_MS);
+    }
     this.drain();
   }
 

@@ -198,9 +198,9 @@ section{padding:110px 0}
 .step .copybox code{font-size:13px}
 .step .copybox .btn{padding:9px 12px;font-size:14px}
 .kbd{font:500 13px var(--mono);background:var(--paper2);border:1.5px solid #0002;border-bottom-width:3px;padding:1px 6px;border-radius:6px;color:var(--ink);white-space:nowrap}
-.cli{margin-top:26px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:15px;color:var(--mute)}
-.cli code{font:500 14px var(--mono);background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:10px;cursor:pointer;position:relative}
-.cli code:hover::after{content:"click to copy";position:absolute;top:-28px;left:0;font:700 18px var(--hand);color:var(--ink)}
+.more-ways{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 28px;font-size:15px}
+.more-ways a{font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.more-ways a:hover{color:var(--hot)}
 
 /* ───────── PRICING ───────── */
 .pricing{background:var(--paper2);border-block:var(--b)}
@@ -422,11 +422,11 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
 <section id="connect"><div class="wrap">
   <span class="eyebrow">Set up</span>
   <h2>Connected in<br>under a minute.</h2>
-  <p class="lede">No app, no extension, no API key. Clerk is a URL you hand to Claude once.</p>
+  <p class="lede">Connect Clerk once. Then paste a video link into your chat.</p>
   <div class="steps">
     <div class="step">
       <h3>Copy the URL</h3>
-      <p>This is the whole product, honestly.</p>
+      <p>Use this link to connect Clerk to your AI assistant.</p>
       <div class="copybox"><code>https://clerk.discomp.cloud/mcp</code><button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy</button></div>
     </div>
     <div class="step">
@@ -438,7 +438,7 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
       <p>Press <span class="kbd">Connect</span>, sign in with Google, done. Now drop any video link into a chat and ask away.</p>
     </div>
   </div>
-  <div class="cli"><span>Live in the terminal? Claude Code:</span><code data-copy="claude mcp add --transport http clerk https://clerk.discomp.cloud/mcp">claude mcp add --transport http clerk https://clerk.discomp.cloud/mcp</code></div>
+  <div class="more-ways"><a href="/developers">Use Codex or Claude Code →</a><a href="/app">Just want the transcript? Open Clerk →</a></div>
 </div></section>
 
 <!-- ───────── PRICING ───────── -->
@@ -487,7 +487,7 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
     <details><summary>How do I get the transcript of an Instagram reel?</summary><p>Copy the reel's link, paste it into a Claude chat that has Clerk connected, and ask for the transcript, a summary or anything else. Clerk reads the captions if the video has them and runs speech-to-text if it doesn't. The reel has to be public.</p></details>
     <details><summary>Can Claude watch a YouTube video or a Short?</summary><p>Not from a link on its own. With Clerk connected, Claude gets the video's full transcript, so it can summarize it, quote it or work from it. The same goes for X and LinkedIn videos.</p></details>
     <details><summary>How fast is it?</summary><p>Usually 10 to 20 seconds for a short reel. If someone already asked for the same video, it comes back instantly.</p></details>
-    <details><summary>Do I need to install anything?</summary><p>No. Clerk is a connector: a URL you add to Claude once. It then works in every chat. If you use Claude Code, it's one command.</p></details>
+    <details><summary>Do I need to install anything?</summary><p>You can connect Clerk to Claude or Codex once and paste links in your chats. To copy a transcript directly, <a href="/app">open Clerk</a> and paste a video link.</p></details>
     <details><summary>What's “Your machine” about?</summary><p>Transcribing takes compute. On Free and Pro, Clerk uses ours. Soon you will be able to connect your own computer through discomp, with the same login. Clerk then runs on your hardware instead, so there's no monthly cap. Your machine only works on your own links. This is not open yet.</p></details>
     <details><summary>Can I use it with my existing projects?</summary><p>That's the best part. The transcript lands in the same chat as your project, so you can say “add this to my notes”, “apply this tip to my code” or “turn it into a post in my voice”.</p></details>
   </div>
@@ -506,7 +506,7 @@ footer .row a{text-decoration:none;margin-left:20px}footer .row a:hover{color:va
   <div class="big" aria-hidden="true">clerk</div>
   <div class="wrap row">
     <span>Made for people with too many saved reels. Illustrations: Open Peeps by Pablo Stanley.</span>
-    <span><a href="https://clerk.discomp.cloud/guides/instagram-reel-transcript">Reel transcripts</a><a href="https://clerk.discomp.cloud/guides/youtube-shorts-transcript">Shorts transcripts</a><a href="https://clerk.discomp.cloud/guides/x-video-transcript">X video transcripts</a><a href="https://clerk.discomp.cloud/guides/give-a-video-to-claude">Give a video to Claude</a><a href="https://clerk.discomp.cloud/app">Share app</a><a href="https://clerk.discomp.cloud/privacy">Privacy</a><a href="https://clerk.discomp.cloud/terms">Terms</a><a href="https://clerk.discomp.cloud/status">Status</a></span>
+    <span><a href="/app">Share app</a><a href="/developers/api">API docs</a><a href="https://clerk.discomp.cloud/guides/instagram-reel-transcript">Reel transcripts</a><a href="https://clerk.discomp.cloud/guides/youtube-shorts-transcript">Shorts transcripts</a><a href="https://clerk.discomp.cloud/guides/x-video-transcript">X video transcripts</a><a href="https://clerk.discomp.cloud/guides/give-a-video-to-claude">Give a video to Claude</a><a href="https://clerk.discomp.cloud/privacy">Privacy</a><a href="https://clerk.discomp.cloud/terms">Terms</a><a href="https://clerk.discomp.cloud/status">Status</a></span>
   </div>
 </footer>
 
@@ -528,7 +528,7 @@ addEventListener("scroll",()=>nav.classList.toggle("scrolled",scrollY>10),{passi
 
 /* live status (works when served from clerk.discomp.cloud) */
 if(location.hostname==="clerk.discomp.cloud")fetch("/status").then(r=>r.json()).then(s=>{
-  if(s&&s.ok) document.getElementById("live").textContent="Live for Claude · "+(s.nodesOnline||1)+" node"+(s.nodesOnline>1?"s":"")+" online";
+  if(s&&s.ok) document.getElementById("live").textContent="Clerk is online";
 }).catch(()=>{});
 
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;

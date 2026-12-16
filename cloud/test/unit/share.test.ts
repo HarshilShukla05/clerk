@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractUrl } from "../../src/api";
+import { receiveShare } from "../../src/share";
 import { hashKey, looksLikeKey, newKey } from "../../src/apikeys";
 
 describe("extractUrl: what apps put in the share sheet", () => {
@@ -42,5 +43,35 @@ describe("API keys", () => {
     const h = await hashKey(k);
     expect(h).toMatch(/^[0-9a-f]{64}$/);
     expect(h).not.toContain(k.slice(4));
+  });
+});
+
+describe("Android multipart launches", () => {
+  const reel = "https://www.instagram.com/reel/ABC/?igsh=one&source=two";
+  async function share(fields: Record<string, string | Blob>) {
+    const body = new FormData();
+    for (const [key, value] of Object.entries(fields)) body.append(key, value);
+    const response = await receiveShare(new Request("https://clerk.test/app/share", { method: "POST", body }));
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const url = new URL(response.headers.get("Location")!, "https://clerk.test");
+    expect(url.origin + url.pathname + url.search).toBe("https://clerk.test/app/share");
+    return new URLSearchParams(url.hash.slice(1)).get("url");
+  }
+  it("keeps an explicit URL ahead of links in captions and titles", async () => {
+    expect(await share({ url: reel, text: "https://x.com/other", title: "https://x.com/third" })).toBe(reel);
+    expect(await share({ text: "Reel\n" + reel, title: "Instagram" })).toBe(reel);
+    expect(await share({ title: reel })).toBe(reel);
+  });
+  it("reads plain text, URI lists and HTML links without rendering markup", async () => {
+    expect(await share({ link: new Blob([reel], { type: "text/plain" }) })).toBe(reel);
+    expect(await share({ link: new Blob(["# https://example.org\r\n" + reel], { type: "text/uri-list" }) })).toBe(reel);
+    expect(await share({ link: new Blob(['<a href="' + reel.replace("&", "&amp;") + '">Reel</a>'], { type: "text/html" }) })).toBe(reel);
+  });
+  it("drops unsupported files, oversized bodies and malformed forms", async () => {
+    expect(await share({ link: new Blob([reel], { type: "image/jpeg" }) })).toBeNull();
+    expect(await share({ text: reel + " ".repeat(65536) })).toBeNull();
+    const invalid = new Request("https://clerk.test/app/share", { method: "POST", body: reel });
+    expect((await receiveShare(invalid)).headers.get("Location")).toBe("/app/share");
   });
 });

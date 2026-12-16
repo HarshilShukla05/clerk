@@ -17,7 +17,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from local_whisper import preload_cuda_libs  # noqa: E402
+from local_whisper import preload_cuda_libs, transcribe_robust  # noqa: E402
 
 
 def emit(obj):
@@ -48,15 +48,8 @@ def main():
             job = json.loads(line)
             job_id = job.get("id")
             t0 = time.time()
-            segments, info = model.transcribe(
-                job["path"], language=job.get("lang") or None, vad_filter=True, condition_on_previous_text=False
-            )
-            segs = [
-                {"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()}
-                for s in segments
-                if s.text.strip()
-            ]
-            emit({"id": job_id, "language": info.language, "segments": segs, "seconds": round(time.time() - t0, 2)})
+            language, segs, retried = transcribe_robust(model, job["path"], job.get("lang") or None)
+            emit({"id": job_id, "language": language, "segments": segs, "seconds": round(time.time() - t0, 2), "retried_without_vad": retried})
         except Exception as e:  # noqa: BLE001 - report every failure to the node
             emit({"id": job_id, "error": f"{type(e).__name__}: {str(e)[:500]}"})
 

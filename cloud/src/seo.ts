@@ -8,6 +8,7 @@ import { CSS, esc } from "./pages";
 export const SITE = "https://clerk.discomp.cloud";
 /** Bump when a page's text changes, so sitemap lastmod stays honest. */
 const UPDATED = "2026-12-16";
+const REEL_SLUG = "instagram-reel-transcript";
 const MCP_URL = `${SITE}/mcp`;
 
 /** Paths that are for signed-in people or apps, not for search. */
@@ -22,7 +23,7 @@ const ORG = {
   logo: `${SITE}/app/icon-512.png`,
   image: `${SITE}/og.png`,
   description:
-    "Clerk is a connector for Claude that turns a public video link (Instagram reel, YouTube Short or video, X video, LinkedIn video, podcast episode) into its full transcript, so the AI can read the video.",
+    "Clerk turns public video links into transcripts you can copy in your browser or use in Claude.",
   founder: {
     "@type": "Person",
     name: "Harshil Shukla",
@@ -40,7 +41,7 @@ const APP = {
   applicationCategory: "UtilitiesApplication",
   operatingSystem: "Web",
   description:
-    "A remote MCP connector for Claude that turns Instagram reel, YouTube Short, YouTube, X and LinkedIn video links into transcripts in about 15 seconds.",
+    "Paste an Instagram Reel, YouTube, X or LinkedIn video link to get a transcript in your browser or through the Clerk connector for Claude.",
   featureList: [
     "Transcripts of Instagram reels, YouTube Shorts and videos, X videos, LinkedIn videos and Apple Podcasts episodes",
     "Captions when the video has them, speech-to-text when it doesn't",
@@ -96,18 +97,23 @@ const ADD_STEPS = [
 
 export const GUIDES: Guide[] = [
   {
-    slug: "instagram-reel-transcript",
-    title: "Get the transcript of an Instagram reel in Claude",
-    h1: "How to get the transcript of an Instagram reel",
+    slug: REEL_SLUG,
+    title: "Instagram Reel Transcript Generator",
+    h1: "Instagram Reel Transcript Generator",
     description:
-      "Paste an Instagram reel link into Claude and get every word as text in about 15 seconds. Clerk reads captions or runs speech-to-text. 25 free a month.",
+      "Paste a public Instagram Reel link and copy the spoken words as text. Sign in with Google for 25 free transcripts a month. No Claude account needed.",
     answer:
-      "Add Clerk to Claude once, then paste the reel's link into any chat and ask for the transcript. Clerk fetches the reel, reads its captions if it has them and runs speech-to-text if it doesn't, and gives Claude the full text in about 15 seconds.",
-    steps: [...ADD_STEPS, "Copy the reel's link from Instagram (Share, then Copy link).", "Paste it into a Claude chat and ask: \"Give me the transcript\", or \"What are the steps in this recipe?\""],
+      "Paste a public Instagram Reel link to turn the spoken words into text you can copy. Clerk uses captions when available and transcribes the audio when they’re missing.",
+    steps: [
+      "Open the Reel in Instagram. Tap <b>Share</b>, then <b>Copy link</b>.",
+      "Paste the link above and select <b>Get transcript</b>. If Clerk asks you to sign in, use Google, then select <b>Get text</b>. Clerk keeps your link during sign-in.",
+      "Read the transcript in Clerk. If your browser blocks automatic copying, select <b>Copy</b> or select the text manually.",
+    ],
     faq: [
-      ["Does it work on private reels?", "No. Clerk reads public posts only. Private and friends-only posts don't work."],
-      ["How long can the reel be?", "On the free plan, videos up to 10 minutes. Reels are well under that."],
-      ["Do I need to install an app?", "No. Clerk is a URL you add to Claude once. It then works in every chat."],
+      ["Do I need Claude?", `No. You can use Clerk directly in your browser. If you prefer to work in a chat, <a href="/#connect">connect Clerk to Claude</a> and paste the Reel link there.`],
+      ["Can I transcribe a private Reel?", "No. Clerk needs a public link. If Instagram requires a login to play the Reel, Clerk may be unable to read it."],
+      ["Will I get the text shown on screen?", "Clerk returns speech or captions. It does not read words printed on the video. A music-only Reel may have no words to transcribe."],
+      ["How long can the Reel be?", "The free plan covers videos up to 10 minutes long."],
     ],
   },
   {
@@ -157,7 +163,21 @@ export const GUIDES: Guide[] = [
   },
 ];
 
-function guidePage(g: Guide): string {
+// Use the same POST as the app’s share target. The link stays out of the query string.
+const reelForm = `<form class="card" method="post" action="/app/share" enctype="multipart/form-data">
+<label for="reel"><b>Instagram Reel link</b></label>
+<div class="row" style="margin:10px 0 14px">
+<input id="reel" name="url" type="url" required maxlength="4000" autocomplete="off" spellcheck="false"
+  placeholder="https://www.instagram.com/reel/…" aria-describedby="limits"
+  style="flex:1 1 18rem;min-width:0;width:100%;padding:10px 12px;border:1px solid var(--mute);border-radius:8px;font:inherit;color:inherit;background:var(--bg)">
+<button class="btn" style="flex:1 0 auto" type="submit">Get transcript</button>
+</div>
+<p class="mute" id="limits" style="font-size:14px;margin:0">Sign in with Google to get 25 free transcripts a month. Up to 10 minutes per video. No card required.</p>
+</form>`;
+
+const connectorCard = `<div class="card"><p style="margin-top:0"><b>Clerk's connector URL</b></p><p><code>${MCP_URL}</code></p><p class="mute" style="margin-bottom:0">25 free transcripts a month. No card. Nothing to install.</p></div>`;
+
+function guidePage(g: Guide, action: string): string {
   const url = `${SITE}/guides/${g.slug}`;
   const ld = {
     "@context": "https://schema.org",
@@ -190,8 +210,8 @@ ${ldScript(ld)}
 <header><b><a href="/" style="color:inherit;text-decoration:none">Clerk</a></b><span><a href="/">Home</a></span></header>
 <h1>${esc(g.h1)}</h1>
 <p>${g.answer}</p>
-<div class="card"><p style="margin-top:0"><b>Clerk's connector URL</b></p><p><code>${MCP_URL}</code></p><p class="mute" style="margin-bottom:0">25 free transcripts a month. No card. Nothing to install.</p></div>
-<h2>Steps</h2>
+${action}
+<h2>How it works</h2>
 <ol>${g.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
 <h2>Questions</h2>
 ${g.faq.map(([q, a]) => `<p><b>${esc(q)}</b><br>${a}</p>`).join("")}
@@ -219,7 +239,7 @@ function sitemap(): string {
 function llms(): string {
   return `# Clerk
 
-> Clerk is a connector for Claude that turns a public video link (Instagram reel, YouTube Short or video, X video, LinkedIn video, Apple Podcasts episode) into its full transcript in about 15 seconds, so Claude can read, summarize and work from the video.
+> Clerk turns a public video link (Instagram reel, YouTube Short or video, X video, LinkedIn video, Apple Podcasts episode) into a transcript. Paste a link in the Clerk web app or use the Claude connector.
 
 - Connector URL: ${MCP_URL} (a remote MCP server with OAuth; sign in with Google)
 - Add it in Claude: Settings > Connectors > Add custom connector, paste the URL, press Connect.
@@ -255,10 +275,11 @@ export function seoPage(path: string): Response | null {
   const g = m && GUIDES.find((x) => x.slug === m[1]);
   if (g) {
     if (path.endsWith("/")) return Response.redirect(`${SITE}/guides/${g.slug}`, 301);
-    return new Response(guidePage(g), {
+    const isReel = g.slug === REEL_SLUG;
+    return new Response(guidePage(g, isReel ? reelForm : connectorCard), {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action '${isReel ? "self" : "none"}'; frame-ancestors 'none'`,
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Cache-Control": "public, max-age=300",

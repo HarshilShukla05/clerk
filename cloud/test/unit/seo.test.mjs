@@ -42,6 +42,22 @@ describe("search and AI-answer files", () => {
     expect(t).toContain("<loc>https://clerk.discomp.cloud/</loc>");
     for (const g of GUIDES) expect(t).toContain(`/guides/${g.slug}</loc>`);
   });
+  it("reports only known page modification dates and shares them with JSON-LD", async () => {
+    const sitemap = await seoPage("/sitemap.xml").text();
+    expect(sitemap).toContain("<loc>https://clerk.discomp.cloud/privacy</loc></url>");
+    for (const guide of GUIDES) {
+      const path = `/guides/${guide.slug}`;
+      const body = await seoPage(path).text();
+      const graph = JSON.parse(body.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])["@graph"];
+      const modified = graph.find(n => n["@type"] === "WebPage").dateModified;
+      if (modified) {
+        expect(sitemap).toContain(`${path}</loc><lastmod>${modified}</lastmod></url>`);
+      } else {
+        expect(sitemap).toContain(`${path}</loc></url>`);
+      }
+    }
+    expect(sitemap).toContain("/guides/instagram-reel-transcript</loc><lastmod>");
+  });
   it("llms.txt names the connector URL", async () => {
     expect(await seoPage("/llms.txt").text()).toContain("https://clerk.discomp.cloud/mcp");
   });
@@ -51,7 +67,7 @@ describe("search and AI-answer files", () => {
     expect(html).toContain("<!--JSONLD-->");
   });
   it.each([
-    ["instagram-reel-transcript", "Instagram Transcript Generator for Reels and Videos", "Instagram Reel link"],
+    ["instagram-reel-transcript", "Instagram Transcript: Convert Reels to Text", "Instagram Reel link"],
     ["youtube-shorts-transcript", "YouTube Transcript Generator for Videos and Shorts", "YouTube video or Shorts link"],
   ])("links to %s and keeps the public page and its metadata in sync", async (slug, title, label) => {
     const path = `/guides/${slug}`;

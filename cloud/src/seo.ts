@@ -6,8 +6,6 @@
 import { CSS, esc, ICON_LINK, LOGO_PATH } from "./pages";
 
 export const SITE = "https://clerk.discomp.cloud";
-/** Bump when a page's text changes, so sitemap lastmod stays honest. */
-const UPDATED = "2026-12-16";
 const MCP_URL = `${SITE}/mcp`;
 
 /** Paths that are for signed-in people or apps, not for search. */
@@ -92,6 +90,7 @@ type TranscriptTool = { label: string; placeholder: string; heading: string };
 
 type Guide = {
   tool?: TranscriptTool;
+  updated?: string;
   slug: string;
   title: string;
   h1: string;
@@ -112,16 +111,17 @@ const COPY = "Paste the transcript into your notes. If your browser blocks autom
 export const GUIDES: Guide[] = [
   {
     slug: "instagram-reel-transcript",
-    title: "Instagram Transcript Generator for Reels and Videos",
-    h1: "Instagram Transcript Generator",
+    updated: "2026-12-16",
+    title: "Instagram Transcript: Convert Reels to Text",
+    h1: "Instagram Reel to Text",
     description:
-      "Copy the transcript of a public Instagram Reel or video from a link. Sign in with Google for 25 free transcripts a month. No Claude account needed.",
+      "Paste a public Instagram Reel link and copy the transcript as plain text. No video download needed. Get 25 free transcripts a month with Google sign-in.",
     answer:
-      "Paste a public Instagram Reel or video link to copy the spoken words as plain text. Clerk uses subtitles when available and transcribes the audio when they’re missing.",
+      "Turn a public Instagram Reel or video into a transcript from its link. Paste the link below, then copy the spoken words into Notes, Google Docs, or a chat. Clerk uses subtitles when available and transcribes the audio when they’re missing.",
     tool: {
       label: "Instagram Reel link",
       placeholder: "https://www.instagram.com/reel/…",
-      heading: "How to copy an IG Reel transcript on your phone",
+      heading: "How to copy an Instagram Reel transcript on iPhone or Android",
     },
     steps: [
       "Open the Reel in Instagram. Tap <b>Share</b>, then <b>Copy link</b>.",
@@ -130,7 +130,9 @@ export const GUIDES: Guide[] = [
     ],
     faq: [
       ["What’s the difference between a Reel caption and a transcript?", "The caption is what the creator wrote under the post. The transcript is what they said. For example, a Reel caption might read “Weeknight pasta 🍝” while the text you copy reads “Save a cup of pasta water before you drain the pot.”"],
+      ["Which Instagram video links can I paste?", "Copy the link to the individual public Reel or video post. If the share link fails, open the Reel in your browser and try its <code>instagram.com/reel/…</code> address. A profile or feed link doesn’t identify a single video."],
       ["How do I copy the text again?", 'Open <a href="/app">Clerk</a> in the same browser on the same device. If the Reel is in <b>Recent transcripts</b>, tap <b>Copy</b> next to it. You can skip submitting the link again.'],
+      ["How can I save the transcript as a text file?", "Select <b>Copy</b> in Clerk. Paste the result into a plain-text editor and save it as a <code>.txt</code> file. You can also paste it directly into your notes."],
       ["Can I transcribe a private Reel?", "No. Clerk needs a public link. If Instagram requires a login to play the Reel, Clerk may be unable to read it."],
       ["Will I get the text shown on screen?", "Clerk returns speech or subtitles. It does not read words printed on the video. A music-only Reel may have no words to transcribe."],
       ["Do I need Claude?", 'No. Use Clerk in your browser or <a href="/#connect">connect Clerk to Claude</a> to ask questions about a Reel in chat.'],
@@ -212,7 +214,7 @@ function guidePage(g: Guide, action: string): string {
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "WebPage", "@id": `${url}#page`, url, name: g.title, description: g.description, about: { "@id": APP["@id"] }, isPartOf: { "@id": WEBSITE["@id"] }, dateModified: UPDATED },
+      { "@type": "WebPage", "@id": `${url}#page`, url, name: g.title, description: g.description, about: { "@id": APP["@id"] }, isPartOf: { "@id": WEBSITE["@id"] }, dateModified: g.updated },
       { "@type": "BreadcrumbList", itemListElement: [
         { "@type": "ListItem", position: 1, name: "Clerk", item: `${SITE}/` },
         { "@type": "ListItem", position: 2, name: g.h1, item: url },
@@ -264,8 +266,9 @@ function robots(): string {
 }
 
 function sitemap(): string {
-  const paths = ["/", ...GUIDES.map((g) => `/guides/${g.slug}`), "/privacy", "/terms"];
-  const urls = paths.map((p) => `  <url><loc>${SITE}${p}</loc><lastmod>${UPDATED}</lastmod></url>`).join("\n");
+  const entry = (path: string, updated?: string) =>
+    `  <url><loc>${SITE}${path}</loc>${updated ? `<lastmod>${updated}</lastmod>` : ""}</url>`;
+  const urls = [entry("/"), ...GUIDES.map((g) => entry(`/guides/${g.slug}`, g.updated)), entry("/privacy"), entry("/terms")].join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 

@@ -151,6 +151,19 @@ try {
   await status("Sign in first");
   assert(await page.isHidden("#install"));
   assert.equal(requests, 0);
+  assert.equal(await page.inputValue("#link"), reel + "?igsh=abc");
+  // Sign-in restores the link without starting a transcript.
+  const openReelTool = async () => {
+    await page.goto(base + "/guides/instagram-reel-transcript");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByLabel("Instagram Reel link").fill(reel + "?igsh=abc");
+    await page.getByRole("button", { name: "Get transcript" }).click();
+    await page.waitForURL(base + "/app");
+  };
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openReelTool();
+  await status("Sign in first");
+  assert.equal(requests, 0);
   await page.click("#login");
   await status("Link ready");
   assert(await page.isHidden("#install"));
@@ -203,6 +216,13 @@ try {
   await page.goto(base + "/app?copy=last");
   assert(await page.isHidden("#histbox"));
   assert.equal(await clipboard(), silence);
+  const beforeGuide = requests;
+  await openReelTool();
+  await status("Copied to your clipboard");
+  assert.equal(requests, beforeGuide + 1);
+  assert.equal(await page.innerText("#rx"), words);
+  console.log("ok - Reel guide preserves links through sign-in and submits once when signed in");
+
   await context.clearPermissions();
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await page.click("#paste");

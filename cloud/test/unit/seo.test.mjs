@@ -26,6 +26,26 @@ describe("search and AI-answer files", () => {
     expect(faq.mainEntity).toHaveLength([...html.matchAll(/<details[^>]*><summary>/g)].length);
     expect(html).toContain("<!--JSONLD-->");
   });
+  it("links to the Reel tool from the homepage and keeps the guide canonical", async () => {
+    const path = "/guides/instagram-reel-transcript";
+    expect(html).toContain(`href="${path}"`);
+    const response = seoPage(path);
+    const body = await response.text();
+    expect(response.headers.get("Content-Security-Policy")).toContain("form-action 'self';");
+    expect(body).toContain("<title>Instagram Reel Transcript Generator | Clerk</title>");
+    expect(body).toContain('action="/app/share"');
+    expect(body).toContain("Sign in with Google");
+    expect(body).toContain("25 free transcripts");
+    expect(body).toContain("10 minutes");
+    expect(body).toContain(`rel="canonical" href="https://clerk.discomp.cloud${path}"`);
+  });
+  it("keeps form submissions disabled on connector guides", async () => {
+    for (const slug of ["youtube-shorts-transcript", "x-video-transcript", "give-a-video-to-claude"]) {
+      const response = seoPage(`/guides/${slug}`);
+      expect(response.headers.get("Content-Security-Policy")).toContain("form-action 'none';");
+      expect(await response.text()).not.toContain("<form");
+    }
+  });
   it("each guide has its own canonical, description and h1", async () => {
     for (const g of GUIDES) {
       const t = await seoPage(`/guides/${g.slug}`).text();

@@ -7,6 +7,8 @@ interface NodeAttachment {
   capacity: number;
   version: string;
   connectedAt: number;
+  /** Last real message from the node (hello, progress, done, fail). */
+  lastSeen?: number;
 }
 
 interface Pending {
@@ -25,6 +27,8 @@ export type DispatchOutcome =
 
 /** No message from the node for this long = the job is lost. Progress messages reset it. */
 const IDLE_MS = 90_000;
+/** A node with no ping or message for this long is offline (it pings every 20 s). */
+const STALE_MS = 65_000;
 /** Jobs that wait for a free node slot, at most. More than this: refuse with BUSY. */
 const MAX_QUEUE = 20;
 /** A queued job that gets no slot in this time fails with BUSY. */
@@ -87,12 +91,31 @@ export class Dispatcher extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /**
+   * Live nodes. A node pings every 20 s and Cloudflare answers for us, recording the time.
+   * A machine that sleeps or loses its network can leave its socket looking open for a long
+   * time, so a node with no ping (or message) for STALE_MS is treated as gone and closed.
+   */
   private nodes(): { ws: WebSocket; att: NodeAttachment }[] {
-    return this.ctx
-      .getWebSockets()
-      .filter((ws) => ws.readyState === WebSocket.OPEN)
-      .map((ws) => ({ ws, att: ws.deserializeAttachment() as NodeAttachment }))
-      .filter((n) => n.att);
+    const now = Date.now();
+    const live: { ws: WebSocket; att: NodeAttachment }[] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const att = ws.deserializeAttachment() as NodeAttachment | null;
+      if (!att) continue;
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      const seen = Math.max(pinged, att.lastSeen ?? 0, att.connectedAt);
+      if (now - seen > STALE_MS) {
+        try {
+          ws.close(4001, "No ping from this node. Reconnect.");
+        } catch {
+          /* already closed */
+        }
+        continue;
+      }
+      live.push({ ws, att });
+    }
+    return live;
   }
 
   private load(nodeId: string): number {
@@ -205,10 +228,13 @@ export class Dispatcher extends DurableObject<Env> {
       return;
     }
     const att = ws.deserializeAttachment() as NodeAttachment;
+    // Remember activity at most every 10 s (each write is small, but not free).
+    if (msg.t !== "hello" && (!att.lastSeen || Date.now() - att.lastSeen > 10_000)) ws.serializeAttachment({ ...att, lastSeen: Date.now() });
     switch (msg.t) {
       case "hello":
         ws.serializeAttachment({
           ...att,
+          lastSeen: Date.now(),
           capacity: Math.max(1, Math.min(16, Number(msg.capacity) || 3)),
           version: String(msg.version ?? "?").slice(0, 40),
         });

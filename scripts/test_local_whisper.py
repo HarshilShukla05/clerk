@@ -11,8 +11,9 @@ def segment(text, probability=0.05):
 
 
 class TranscribeTest(unittest.TestCase):
-    def run_passes(self, *passes):
+    def run_passes(self, *passes, device="cuda"):
         model = Mock()
+        model.model.device = device
         model.transcribe.side_effect = [(iter(items), SimpleNamespace(language="hi")) for items in passes]
         lang, segments, retried = transcribe_robust(model, "audio.mp3", "hi")
         self.assertEqual(lang, "hi")
@@ -34,6 +35,10 @@ class TranscribeTest(unittest.TestCase):
 
     def test_empty_retry_stays_empty(self):
         self.assertEqual(self.run_passes([], [segment("♫"), segment("noise", 0.99)]), [])
+
+    def test_cpu_skips_the_slow_retry(self):
+        # On a CPU the no-filter pass took minutes for a one-minute song, so it is skipped.
+        self.assertEqual(self.run_passes([segment("♪")], device="cpu"), [])
 
 
 if __name__ == "__main__":

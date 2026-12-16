@@ -56,11 +56,22 @@ def _clean(segments, keep_all: bool):
     return out
 
 
+def _retry_allowed(model) -> bool:
+    """The no-filter retry costs seconds on a GPU but minutes on a CPU (measured: a 62 s song took
+    689 s on 2 vCPUs), so by default it runs only on CUDA. WHISPER_NO_VAD_RETRY=1/0 overrides."""
+    setting = os.environ.get("WHISPER_NO_VAD_RETRY", "auto").lower()
+    if setting in ("1", "true", "yes"):
+        return True
+    if setting in ("0", "false", "no"):
+        return False
+    return str(getattr(getattr(model, "model", None), "device", "")) == "cuda"
+
+
 def transcribe_robust(model, path, lang):
     """Returns (language, segments, retried_without_vad)."""
     segments, info = model.transcribe(path, language=lang, vad_filter=True, condition_on_previous_text=False)
     segs = _clean(segments, keep_all=True)
-    if segs:
+    if segs or not _retry_allowed(model):
         return info.language, segs, False
     segments, info = model.transcribe(path, language=lang, vad_filter=False, condition_on_previous_text=False)
     return info.language, _clean(segments, keep_all=False), True

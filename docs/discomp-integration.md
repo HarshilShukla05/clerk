@@ -61,10 +61,20 @@ its owner's links. Its results never enter Clerk's shared cache.
 1. Build with `npm ci && npm run build`. Run `node --test image/job.test.mjs` on
    Linux with FFmpeg. The fixtures replace yt-dlp and the speech model. Run
    `npm run check && npm test` in cloud after you install its dependencies.
-2. Build with `docker build -f image/Dockerfile -t clerk-job:pilot .` from the root.
-   The build loads the local model with network downloads disabled for that check.
-   Test a public captioned video and one with speech only. Check the JSON output.
-   Repeat on each target CPU before you publish a manifest for it.
+2. Build and publish with Cloud Build in project discomp, from the root:
+   `gcloud builds submit --region=us-central1 --config image/cloudbuild.yaml
+   --substitutions=_TAG=$(git rev-parse --short HEAD)
+   --service-account=projects/discomp/serviceAccounts/clerk-build@discomp.iam.gserviceaccount.com
+   --gcs-source-staging-dir=gs://discomp-clerk-build/source .`
+   The build makes x86_64 and aarch64 images and pushes them to
+   `us-central1-docker.pkg.dev/discomp/clerk/clerk-job`. Then `image/smoke.sh` runs the
+   x86_64 image the way discomp does (argv on PATH, under `/usr/bin/timeout`) on a
+   captioned video and two speech-only videos, and fails the build if one fails.
+   The build account can only write to that repository, write logs and read the
+   staging bucket. Rebuild when yt-dlp needs an update, because sites change often.
+   discomp pulls without credentials, so the repository needs `allUsers` as reader
+   before the pilot. Get the per-platform digests with
+   `docker buildx imagetools inspect <image>:<tag>`.
 3. Deploy the Discomp machine report, JSON routes and the join page first.
    Apply cloud/migrations/0004_private_fleet.sql to the pilot D1 database.
    Set DISCOMP_KEY_SECRET as a Worker secret with 32 random bytes in base64.

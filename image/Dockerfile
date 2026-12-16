@@ -9,7 +9,7 @@ FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg python3-venv \
     && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/venv/bin:/usr/local/bin:/usr/bin:/bin" WHISPER_DEVICE=cpu WHISPER_COMPUTE_TYPE=int8
-RUN python3 -m venv /opt/venv && pip install --no-cache-dir faster-whisper==1.2.1 yt-dlp==2026.12.12
+RUN python3 -m venv /opt/venv && pip install --no-cache-dir faster-whisper==1.2.1 "av<16" yt-dlp==2026.12.12
 WORKDIR /opt/clerk
 RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-small', revision='536b0662742c02347bc0e980a01041f333bce120', local_dir='/opt/clerk/small', allow_patterns=['model.bin','config.json','tokenizer.json','vocabulary.txt'])" \
     && rm -rf /root/.cache

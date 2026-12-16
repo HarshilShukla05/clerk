@@ -36,6 +36,13 @@ class TranscribeTest(unittest.TestCase):
     def test_empty_retry_stays_empty(self):
         self.assertEqual(self.run_passes([], [segment("♫"), segment("noise", 0.99)]), [])
 
+    def test_retry_drops_music_hallucination(self):
+        # Seen live on a song: the no-filter pass returned "Thank you." three times.
+        self.assertEqual(self.run_passes([], [segment("Thank you."), segment("Thank you."), segment("Thank you.")]), [])
+
+    def test_retry_drops_a_looped_phrase(self):
+        self.assertEqual(self.run_passes([], [segment("I'm a child, I'm a child, I'm a child, I'm a child")]), [])
+
     def test_cpu_skips_the_slow_retry(self):
         # On a CPU the no-filter pass took minutes for a one-minute song, so it is skipped.
         self.assertEqual(self.run_passes([segment("♪")], device="cpu"), [])

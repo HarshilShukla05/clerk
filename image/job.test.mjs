@@ -19,10 +19,10 @@ const args = process.argv.slice(2);
 const scenario = process.env.SCENARIO;
 if (args.includes("-J")) {
   console.log(JSON.stringify({ id:"123", title:"Example", duration:scenario==="long"?61:2,
-    subtitles:scenario==="audio"?{}:{en:[]} }));
+    subtitles:["audio","silent"].includes(scenario)?{}:{en:[]} }));
 } else {
   const output=args[args.indexOf("-o")+1];
-  if (scenario==="audio") {
+  if (["audio","silent"].includes(scenario)) {
     require("node:child_process").execFileSync("ffmpeg",["-loglevel","error","-f","lavfi","-i","sine=duration=2",output.replace("%(ext)s","wav")]);
   } else {
     const text=scenario==="large"?"a".repeat(251000):"Hello";
@@ -40,6 +40,7 @@ test "$1" = /opt/clerk/local_whisper.py
 test -s "$2"
 test "$3" = /opt/clerk/small
 test "$4" = en
+if [ "$SCENARIO" = silent ]; then echo '{"language":"en","segments":[]}'; exit 0; fi
 echo '{"language":"en","segments":[{"start":0,"end":1,"text":"Audio"}]}'
 `,
     { mode: 0o700 },
@@ -83,13 +84,16 @@ for (const [scenario, source, text] of [
     assert.equal(value.language, "en");
   });
 }
-for (const [scenario, status] of [
-  ["long", 1],
-  ["large", 65],
+// The Worker maps these exit codes to user messages (cloud/src/discomp.ts).
+for (const [scenario, status, message] of [
+  ["long", 67, "Video exceeds the duration limit."],
+  ["large", 65, "Transcript exceeds the Discomp output limit."],
+  ["silent", 66, "No speech detected."],
 ]) {
   test(scenario + " returns no partial output", (t) => {
     const r = run(t, scenario);
     assert.equal(r.stdout, "");
     assert.equal(r.status, status, r.stderr);
+    assert.match(r.stderr, new RegExp(message.replace(".", "\\.")));
   });
 }

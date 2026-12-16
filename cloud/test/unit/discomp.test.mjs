@@ -148,6 +148,24 @@ it("refuses a mismatched identity and truncated output", async () => {
   expect(db.prepare("SELECT * FROM private_jobs").get()).toBeUndefined();
 });
 
+it.each([
+  [66, "NO_SPEECH", "No words found"],
+  [67, "TOO_LONG", "longer than your plan allows (10 min)"],
+  [1, "FETCH_FAILED", "Your Discomp job failed"],
+])("maps job exit code %i to %s and clears the job", async (exit_code, code, message) => {
+  const { env, api, db } = fixture();
+  await connect(env, user, token);
+  const normal = api.getMockImplementation();
+  api
+    .mockImplementationOnce(normal)
+    .mockImplementationOnce(normal)
+    .mockResolvedValueOnce(Response.json({ ...done, stdout: "", exit_code }));
+  const error = await privateTranscript(env, user, "key", url, "hi", 600).catch((e) => e);
+  expect(error.code).toBe(code);
+  expect(error.message).toContain(message);
+  expect(db.prepare("SELECT * FROM private_jobs").get()).toBeUndefined();
+});
+
 it.each(["not json", "{}", '{"segments":[]}'])(
   "clears a terminal malformed transcript %s and redacts the error log",
   async (stdout) => {

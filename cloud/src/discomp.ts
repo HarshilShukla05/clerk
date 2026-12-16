@@ -219,6 +219,13 @@ export async function privateTranscript(
       if (state.state === "finished" && (state.stdout_truncated || state.exit_code === 65)) {
         throw new ClerkError("TOO_LONG", "The transcript exceeds the Discomp output limit. Try a shorter video.");
       }
+      // Exit codes from src/job.ts.
+      if (state.state === "finished" && state.exit_code === 66) {
+        throw new ClerkError("NO_SPEECH", "No words found in this video. Music can obscure the vocals.");
+      }
+      if (state.state === "finished" && state.exit_code === 67) {
+        throw new ClerkError("TOO_LONG", `This video is longer than your plan allows (${Math.floor(maxSeconds / 60)} min).`);
+      }
       throw new ClerkError("FETCH_FAILED", "Your Discomp job failed. Check your machine and try again.");
     }
     let parsed: z.infer<typeof video>;

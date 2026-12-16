@@ -2,6 +2,10 @@
 
 Status: proposal, 2026-12-16. Replaces "trinity does everything".
 
+> **Budget decision (2026-12-16):** no Cloudflare spending for now; compute runs on Google Cloud
+> free credits. Section 7 is the plan for this budget and takes precedence over sections 2.3–2.5,
+> 4 and 6 where they differ.
+
 ## 1. Why change
 
 On 2026-12-15 and 2026-12-16, every new video failed for hours because trinity, the only fetch node,
@@ -149,3 +153,85 @@ at any time) or about $390/month on demand, and it would still sit behind data-c
    only, added as an environment secret (never in chat). This session cannot reach the GCP account now.
 2. **Budget OK** for: Workers Paid ($5/month) now; a residential proxy only if step 3 shows it is needed.
 3. **Workers AI token**: a Cloudflare API token scoped to "Workers AI: Read/Run" only, for the nodes.
+
+
+## 7. Plan for the current budget: Cloudflare free plan + Google Cloud credits
+
+### 7.1 What changes
+
+| Part | Earlier proposal | Under this budget |
+|---|---|---|
+| Worker, Dispatcher, D1, KV | Cloudflare, Workers Paid ($5) | **Cloudflare free plan** (no change to code); watch the limits in 7.4 |
+| Fetch nodes | small GCP VMs | **same: small GCP VMs, paid by credits** |
+| Transcription | Workers AI | **Workers AI free allowance first (≈214 min/day), then our own GPU on Cloud Run (credits)** |
+| Blocked sites (YouTube audio, Instagram) | residential proxy | **no proxy:** captions first, yt-dlp PO token plugin, then fail over to trinity (home IP) |
+
+### 7.2 The setup
+
+```
+ Cloudflare free plan (unchanged): Worker + Dispatcher + D1 + KV
+        │ WebSocket (outbound from each node)
+        ├──────────────► gcp-fetch-1  e2-medium, us-central1-a   ┐ regional managed
+        ├──────────────► gcp-fetch-2  e2-medium, us-central1-b   ┘ instance group (credits)
+        └──────────────► trinity (home IP, GPU) when online: fallback for blocked sites
+                               │
+   audio ───────────────────────┴──► 1) Workers AI Whisper, free daily allowance
+                                     2) Cloud Run "clerk-stt": L4 GPU, scale to zero (credits)
+                                     3) CPU Whisper "small" on the VM (last resort, slower)
+```
+
+- **Fetch VMs:** 2 × `e2-medium` (2 vCPU, 4 GB) in two zones of one region, from the container image,
+  with auto-healing and rolling updates (2.2). `e2-medium` instead of `e2-small` leaves room for the
+  CPU Whisper fallback. One VM can serve today's traffic; the second removes the single point of failure.
+- **Transcription chain** (node 1.4): try Workers AI with the free allowance; on a quota or error answer,
+  send the audio to Cloud Run `clerk-stt` (the existing `whisper_worker.py` behind a small HTTP server,
+  `large-v3-turbo` on an L4, minimum instances 0, IAM-authenticated with the VMs' service account);
+  if that fails too, run `small` int8 on the VM's CPU.
+- **Cloud Run GPU cost model:** billed per second only while an instance runs, scaling to zero when idle
+  (about $0.0001867/s for the L4, plus the instance's vCPU and memory). A cold start adds about 5 s plus
+  the model load, so the first request after an idle period is slower. A 1-minute reel takes a few
+  seconds of GPU time.
+- **trinity:** stays connected as a third node. The Dispatcher sends a job back to it when a GCP node
+  answers LOGIN_REQUIRED (blocked by the platform), so home-IP fetching remains available without a
+  paid proxy while trinity is online.
+
+### 7.3 Monthly credit use (list prices, check in the GCP pricing calculator before starting)
+
+| Item | Estimate |
+|---|---|
+| 2 × e2-medium, always on, 2 × 20 GB disk | ≈ $50–55 |
+| Cloud Run L4 for STT beyond the Workers AI allowance | ≈ $0–10 at today's volume |
+| Artifact Registry (image), network egress (text + audio to Workers AI) | ≈ $1–3 |
+| **Total from credits** | **≈ $55–70 a month** |
+| Cloudflare | **$0** (free plan) |
+
+To stretch credits: run one `e2-medium` plus trinity until real traffic starts (≈ $27/month),
+and add the second VM before the first public post.
+
+### 7.4 Cloudflare free-plan limits to watch (no spending)
+
+| Limit | What hits it first | Plan when near it |
+|---|---|---|
+| KV: 1,000 writes a day | OAuth sign-ins and token refreshes (access tokens last 1 day) | lengthen the access-token TTL; at a few hundred daily users, move OAuth storage off KV or upgrade then |
+| Workers: 100,000 requests a day | traffic and crawlers | the 30 s `/status` cache and abuse limits already reduce it |
+| Workers AI: 10,000 neurons a day | STT minutes beyond ≈214/day | handled: the chain moves to Cloud Run on credits |
+| CPU 10 ms per request | heavy pages | measured fine so far; watch Workers Logs for CPU-limit errors |
+
+The `/admin` dashboard should show today's KV writes and Workers AI use next to the other numbers.
+
+### 7.5 Steps for this budget
+
+| Step | Work | Needs from Harshil |
+|---|---|---|
+| 1 | Node 1.4: STT chain (Workers AI → Cloud Run → CPU), `/healthz`, image build | a Cloudflare API token limited to Workers AI (free) |
+| 2 | Terraform or gcloud script: image in Artifact Registry, instance group with 1 VM, Cloud Run `clerk-stt` | a GCP project with credits and a service account key (as an environment secret) |
+| 3 | Run a day of tests by site from the GCP IP; add the PO token plugin; route LOGIN_REQUIRED to trinity | none |
+| 4 | Second VM in another zone; alerts by email (Cloud Monitoring uptime check on `/status`) | an alert email address |
+| 5 | discomp "Your machine" (PR #1 with the review fixes) | none |
+
+### 7.6 Questions that decide the sizes
+
+1. How much credit is there, and when does it expire? (A typical new-account credit is $300 for 90
+   days, which would cover this plan for about 4 months at the one-VM start, but not past its end date.)
+2. Which region? `us-central1` has L4 GPUs on Cloud Run; `asia-south1` (Mumbai) is closer to you,
+   but check that Cloud Run GPUs are offered there before choosing it.

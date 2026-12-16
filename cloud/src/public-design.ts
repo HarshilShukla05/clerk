@@ -20,6 +20,8 @@ const styles = `
 :focus-visible{outline:3px solid var(--ink);outline-offset:5px}
 footer :focus-visible{outline-color:var(--mark)}
 a{text-underline-offset:.17em}
+body:has(#video-url) nav .btn{background:var(--white);color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+body:has(#video-url) nav .btn:active{box-shadow:none}
 .hero{padding-block:clamp(26px,4vw,70px) clamp(54px,6vw,92px)}
 .hero-copy h1{margin-top:0;text-wrap:balance}
 .hero-copy h1 span{white-space:normal}

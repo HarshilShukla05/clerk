@@ -159,7 +159,7 @@ ${STORY}
 <div id="signin"${signedIn ? " hidden" : ""}><a class="btn action" id="login" href="/login?next=app">Sign in with Google</a></div>
 <form class="go" id="go"${signedIn ? "" : " hidden"}${external ? " data-review" : ""}>
 <input type="text" id="link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a video link" aria-label="Video link" value="${esc(link ?? "")}" required>
-<button class="btn" id="submit">Get text</button><button class="btn ghost" id="paste" type="button" hidden>Paste</button></form>
+<button class="btn" id="submit">Get transcript</button><button class="btn ghost" id="paste" type="button" hidden>Paste</button></form>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 <div class="card result" id="result" hidden><h2 id="rt"></h2><p class="mute small" id="rm"></p><div class="row"><button class="btn" id="copy" type="button">Copy</button></div><div class="text" id="rx"></div></div>
 <p class="mute small quota">25 free transcripts a month</p>
@@ -172,7 +172,7 @@ ${STORY}
 <button class="btn ghost" id="test" type="button" hidden>Test sharing</button>
 <p>Or choose <b>Copy link</b> on the Reel and paste it here.</p>
 </details></div>
-<div id="iphone"><a href="/app/ios">Set up the iPhone Shortcut <span aria-hidden="true">→</span></a></div>
+<div id="iphone" hidden><a href="/app/ios">Set up the iPhone Shortcut <span aria-hidden="true">→</span></a></div>
 <details id="options"><summary>More options</summary>
 <p><button class="btn ghost" id="notif" type="button" hidden>Turn on notifications</button></p>
 <p>Prefer to work in chat? Connect <a href="/#connect">Claude</a> or <a href="/developers">Codex</a>.</p></details>

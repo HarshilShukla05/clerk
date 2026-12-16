@@ -76,7 +76,7 @@ export const SETUP_CSS = `
 main:has(.phone){max-width:510px;padding:20px clamp(18px,5vw,28px) max(32px,env(safe-area-inset-bottom))}
 main:has(.phone) header{margin-bottom:clamp(24px,6vh,60px)}
 .phone{text-align:center}
-.phone h1{font-size:clamp(31px,9.1vw,49px);font-weight:850;letter-spacing:-.065em;line-height:1.12}
+.phone h1{font-size:clamp(31px,9.1vw,49px);font-weight:850;letter-spacing:-.04em;line-height:1.12}
 .phone h1 span{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 95%,transparent 95%)}
 .phone .intro{color:var(--mute);margin:10px auto 0;font-size:clamp(14px,3.9vw,17px)}
 .story{display:flex;list-style:none;padding:0;margin:clamp(22px,4vh,36px) -5px clamp(26px,5vh,44px)}
@@ -91,6 +91,10 @@ main:has(.phone) header{margin-bottom:clamp(24px,6vh,60px)}
 #signin{margin:14px 0 0}
 .phone:has(#install:not([hidden])) #login{background:var(--white);color:var(--ink);box-shadow:none}
 .phone .quota{margin-top:14px}
+.phone:has(#link:not(:placeholder-shown),#result:not([hidden])) :is(#android,#iphone){display:none}
+.phone form.go:has(#link:not(:placeholder-shown)) #link{flex-basis:100%;text-overflow:ellipsis}
+.phone #submit{width:100%}
+.phone :focus-visible{outline:3px solid var(--ink);outline-offset:4px}
 .phone .result,.phone #histbox{text-align:left}
 .phone .extras{margin-top:24px;border-top:1.5px dashed #14141442;padding-top:6px;text-align:left}
 .extras summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;font-size:15px}

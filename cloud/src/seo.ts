@@ -107,8 +107,8 @@ const ADD_STEPS = [
   "Press Connect and sign in with Google. You do this once.",
 ];
 
-const SUBMIT = "Paste the link above and select <b>Get transcript</b>. If prompted, sign in with Google, then select <b>Get text</b>. Clerk keeps the link during sign-in.";
-const COPY = "Paste the transcript into your notes. If your browser blocks automatic copying, tap <b>Copy</b> or select the text manually.";
+const SUBMIT = "Paste the link and select <b>Get transcript</b>. If prompted, sign in with Google, then confirm your saved link with the same button.";
+const COPY = "Clerk copies the transcript to your clipboard. If your browser blocks this, tap <b>Copy</b> or select the text manually. Paste it into your notes.";
 
 export const GUIDES: Guide[] = [
   {
@@ -116,9 +116,9 @@ export const GUIDES: Guide[] = [
     title: "Instagram Transcript Generator for Reels and Videos",
     h1: ["Instagram", "Transcript Generator"],
     description:
-      "Copy the transcript of a public Instagram Reel or video from a link. Sign in with Google for 25 free transcripts a month. No Claude account needed.",
+      "Copy an Instagram Reel transcript from a public link. No video download or Claude account needed. Sign in with Google for 25 free transcripts a month.",
     answer:
-      "Paste a public Instagram Reel or video link to copy the spoken words as plain text. Clerk uses subtitles when available and transcribes the audio when they’re missing.",
+      "Turn an Instagram Reel into text. Paste a public video link and copy the spoken words without downloading the video.",
     tool: {
       label: "Instagram Reel link",
       placeholder: "https://www.instagram.com/reel/…",
@@ -132,6 +132,7 @@ export const GUIDES: Guide[] = [
     faq: [
       ["What’s the difference between a Reel caption and a transcript?", "The caption is what the creator wrote under the post. The transcript is what they said. For example, a Reel caption might read “Weeknight pasta 🍝” while the text you copy reads “Save a cup of pasta water before you drain the pot.”"],
       ["How do I copy the text again?", 'Open <a href="/app">Clerk</a> in the same browser on the same device. If the Reel is in <b>Recent transcripts</b>, tap <b>Copy</b> next to it. You can skip submitting the link again.'],
+      ["Can I get an Instagram video transcript without subtitles?", "Yes. Clerk uses subtitles when available. If they’re missing, Clerk transcribes the audio. You need a public video with audible speech."],
       ["Can I transcribe a private Reel?", "No. Clerk needs a public link. If Instagram requires a login to play the Reel, Clerk may be unable to read it."],
       ["Will I get the text shown on screen?", "Clerk returns speech or subtitles. It does not read words printed on the video. A music-only Reel may have no words to transcribe."],
       ["Do I need Claude?", 'No. Use Clerk in your browser or <a href="/#connect">connect Clerk to Claude</a> to ask questions about a Reel in chat.'],
@@ -144,7 +145,7 @@ export const GUIDES: Guide[] = [
     description:
       "Copy a YouTube transcript from a public video or Shorts link, even without captions. Sign in with Google for 25 free transcripts a month.",
     answer:
-      "Turn speech from a YouTube video or Short into text you can copy. Paste the public link as it is, even if YouTube doesn’t show a transcript.",
+      "Paste a public YouTube video or Shorts link and copy the transcript as plain text. Clerk can transcribe speech even when captions are missing.",
     tool: {
       label: "YouTube video or Shorts link",
       placeholder: "https://www.youtube.com/shorts/…",
@@ -198,7 +199,7 @@ export const GUIDES: Guide[] = [
 const transcriptForm = (tool: TranscriptTool) => `<form method="post" action="/app/share" enctype="multipart/form-data">
 <label for="video-url">${esc(tool.label)}</label>
 <div class="copybox">
-<input id="video-url" name="url" type="url" required maxlength="4000" autocomplete="off" spellcheck="false"
+<input id="video-url" name="url" type="url" autocapitalize="off" required maxlength="4000" autocomplete="off" spellcheck="false"
   placeholder="${esc(tool.placeholder)}" aria-describedby="limits">
 <button class="btn" type="submit">Get transcript</button>
 </div>

@@ -9,6 +9,7 @@ import { billingCheckout, billingWebhook, billingReady } from "./billing";
 import { adminDashboard } from "./admin";
 import { cleanup, guard, recordEvent } from "./guard";
 import { sitePage } from "./site";
+import { nodeStt } from "./nodestt";
 import { createKey, listKeys, revokeKey } from "./apikeys";
 import { handleApi } from "./api";
 import { appRoute } from "./app";
@@ -200,6 +201,10 @@ const defaultHandler = {
           if (!user || !admins.includes(user.email.toLowerCase())) return message("Not found", "", 404);
           return adminDashboard(env);
         }
+      }
+      if (req.method === "POST" && url.pathname === "/node/stt") {
+        if (!nodeAuthorized(req, env)) return new Response("Unauthorized", { status: 401 });
+        return nodeStt(req, env, url);
       }
       if (req.method === "PUT" && url.pathname.startsWith("/node/upload/")) {
         if (!nodeAuthorized(req, env)) return new Response("Unauthorized", { status: 401 });

@@ -7,6 +7,7 @@ import { chromium, devices } from "playwright";
 const base = "http://127.0.0.1:8787";
 const run = crypto.randomUUID().slice(0, 10);
 const reel = "https://www.instagram.com/reel/" + run + "/";
+const short = "https://www.youtube.com/shorts/" + run + "x";
 const silence = reel.replace(run, run + "silent");
 const words = "नमस्ते • A test transcript";
 const jobs = [];
@@ -29,7 +30,8 @@ async function respond(e) {
     await new Promise(resolve => setTimeout(resolve, 650));
     node = await connect();
   }
-  const meta = { url: job.url, id: run, title: "Test Reel", platform: "Instagram", duration: 8 };
+  const youtube = job.url === short;
+  const meta = { url: job.url, id: run, title: youtube ? "Test Short" : "Test Reel", platform: youtube ? "YouTube" : "Instagram", duration: 8 };
   const stt = { language: "hi", segments: [{ start: 0, end: 8, text: job.url === silence ? "  " : words }] };
   setTimeout(() => node.send(JSON.stringify({ t: "done", id: job.id, result: { meta, stt } })), 200);
 }
@@ -151,6 +153,20 @@ try {
   await status("Sign in first");
   assert(await page.isHidden("#install"));
   assert.equal(requests, 0);
+  assert.equal(await page.inputValue("#link"), reel + "?igsh=abc");
+  // Sign-in restores the link without starting a transcript.
+  const openTool = async (slug, label, link) => {
+    await page.goto(base + "/guides/" + slug);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByLabel(label).fill(link);
+    await page.getByRole("button", { name: "Get transcript" }).click();
+    await page.waitForURL(base + "/app");
+  };
+  const openReelTool = () => openTool("instagram-reel-transcript", "Instagram Reel link", reel + "?igsh=abc");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openReelTool();
+  await status("Sign in first");
+  assert.equal(requests, 0);
   await page.click("#login");
   await status("Link ready");
   assert(await page.isHidden("#install"));
@@ -203,6 +219,30 @@ try {
   await page.goto(base + "/app?copy=last");
   assert(await page.isHidden("#histbox"));
   assert.equal(await clipboard(), silence);
+  const beforeGuide = requests;
+  await openReelTool();
+  await status("Copied to your clipboard");
+  assert.equal(requests, beforeGuide + 1);
+  assert.equal(await page.innerText("#rx"), words);
+  console.log("ok - Reel guide preserves links through sign-in and submits once when signed in");
+
+  await page.evaluate(() => navigator.clipboard.writeText("overwritten"));
+  await page.goto(base + "/app");
+  await page.click("#histbox summary");
+  await page.locator("#hist li").filter({ hasText: "Test Reel" }).getByRole("button", { name: "Copy" }).click();
+  assert.equal(await clipboard(), words);
+  assert.equal(requests, beforeGuide + 1);
+  console.log("ok - recent transcripts copies the words again without a request");
+
+  await page.evaluate(() => navigator.clipboard.writeText("overwritten"));
+  await openTool("youtube-shorts-transcript", "YouTube video or Shorts link", short + "?si=abc");
+  await status("Copied to your clipboard");
+  assert.equal(requests, beforeGuide + 2);
+  assert.equal(jobs.at(-1), short);
+  assert.equal(await clipboard(), words);
+  assert.equal(await page.innerText("#rx"), words);
+  console.log("ok - YouTube guide submits once, strips tracking and copies only the words");
+
   await context.clearPermissions();
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await page.click("#paste");

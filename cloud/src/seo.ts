@@ -24,7 +24,7 @@ const ORG = {
   logo: `${SITE}${LOGO_PATH}`,
   image: `${SITE}/og.png`,
   description:
-    "Clerk is a connector for Claude that turns a public video link (Instagram reel, YouTube Short or video, X video, LinkedIn video, podcast episode) into its full transcript, so the AI can read the video.",
+    "Clerk turns public video links into transcripts you can copy in your browser or use in Claude.",
   founder: {
     "@type": "Person",
     name: "Harshil Shukla",
@@ -34,6 +34,8 @@ const ORG = {
   },
 };
 
+const WEBSITE = { "@id": `${SITE}/#website`, "@type": "WebSite", name: "Clerk", url: `${SITE}/`, publisher: { "@id": `${SITE}/#organization` } };
+
 const APP = {
   "@id": `${SITE}/#software`,
   "@type": ["SoftwareApplication", "WebApplication"],
@@ -42,7 +44,7 @@ const APP = {
   applicationCategory: "UtilitiesApplication",
   operatingSystem: "Web",
   description:
-    "A remote MCP connector for Claude that turns Instagram reel, YouTube Short, YouTube, X and LinkedIn video links into transcripts in about 15 seconds.",
+    "Paste an Instagram Reel, YouTube, X or LinkedIn video link to get a transcript in your browser or through the Clerk connector for Claude.",
   featureList: [
     "Transcripts of Instagram reels, YouTube Shorts and videos, X videos, LinkedIn videos and Apple Podcasts episodes",
     "Captions when the video has them, speech-to-text when it doesn't",
@@ -71,7 +73,7 @@ export function homeJsonLd(html: string): string {
   }));
   const graph = [
     ORG,
-    { "@id": `${SITE}/#website`, "@type": "WebSite", name: "Clerk", url: `${SITE}/`, publisher: { "@id": `${SITE}/#organization` } },
+    WEBSITE,
     APP,
     { "@id": `${SITE}/#faq`, "@type": "FAQPage", mainEntity: faq },
   ];
@@ -81,7 +83,10 @@ export function homeJsonLd(html: string): string {
 /** `<` is escaped so text inside JSON can never close the script element. */
 const ldScript = (v: unknown) => `<script type="application/ld+json">${JSON.stringify(v).replace(/</g, "\\u003c")}</script>`;
 
+type TranscriptTool = { label: string; placeholder: string; heading: string };
+
 type Guide = {
+  tool?: TranscriptTool;
   slug: string;
   title: string;
   h1: string;
@@ -96,35 +101,59 @@ const ADD_STEPS = [
   "Press Connect and sign in with Google. You do this once.",
 ];
 
+const SUBMIT = "Paste the link above and select <b>Get transcript</b>. If prompted, sign in with Google, then select <b>Get text</b>. Clerk keeps the link during sign-in.";
+const COPY = "Paste the transcript into your notes. If your browser blocks automatic copying, tap <b>Copy</b> or select the text manually.";
+
 export const GUIDES: Guide[] = [
   {
     slug: "instagram-reel-transcript",
-    title: "Get the transcript of an Instagram reel in Claude",
-    h1: "How to get the transcript of an Instagram reel",
+    title: "Instagram Transcript Generator for Reels and Videos",
+    h1: "Instagram Transcript Generator",
     description:
-      "Paste an Instagram reel link into Claude and get every word as text in about 15 seconds. Clerk reads captions or runs speech-to-text. 25 free a month.",
+      "Copy the transcript of a public Instagram Reel or video from a link. Sign in with Google for 25 free transcripts a month. No Claude account needed.",
     answer:
-      "Add Clerk to Claude once, then paste the reel's link into any chat and ask for the transcript. Clerk fetches the reel, reads its captions if it has them and runs speech-to-text if it doesn't, and gives Claude the full text in about 15 seconds.",
-    steps: [...ADD_STEPS, "Copy the reel's link from Instagram (Share, then Copy link).", "Paste it into a Claude chat and ask: \"Give me the transcript\", or \"What are the steps in this recipe?\""],
+      "Paste a public Instagram Reel or video link to copy the spoken words as plain text. Clerk uses subtitles when available and transcribes the audio when they’re missing.",
+    tool: {
+      label: "Instagram Reel link",
+      placeholder: "https://www.instagram.com/reel/…",
+      heading: "How to copy an IG Reel transcript on your phone",
+    },
+    steps: [
+      "Open the Reel in Instagram. Tap <b>Share</b>, then <b>Copy link</b>.",
+      SUBMIT,
+      COPY,
+    ],
     faq: [
-      ["Does it work on private reels?", "No. Clerk reads public posts only. Private and friends-only posts don't work."],
-      ["How long can the reel be?", "On the free plan, videos up to 10 minutes. Reels are well under that."],
-      ["Do I need to install an app?", "No. Clerk is a URL you add to Claude once. It then works in every chat."],
+      ["What’s the difference between a Reel caption and a transcript?", "The caption is what the creator wrote under the post. The transcript is what they said. For example, a Reel caption might read “Weeknight pasta 🍝” while the text you copy reads “Save a cup of pasta water before you drain the pot.”"],
+      ["How do I copy the text again?", 'Open <a href="/app">Clerk</a> in the same browser on the same device. If the Reel is in <b>Recent transcripts</b>, tap <b>Copy</b> next to it. You can skip submitting the link again.'],
+      ["Can I transcribe a private Reel?", "No. Clerk needs a public link. If Instagram requires a login to play the Reel, Clerk may be unable to read it."],
+      ["Will I get the text shown on screen?", "Clerk returns speech or subtitles. It does not read words printed on the video. A music-only Reel may have no words to transcribe."],
+      ["Do I need Claude?", 'No. Use Clerk in your browser or <a href="/#connect">connect Clerk to Claude</a> to ask questions about a Reel in chat.'],
     ],
   },
   {
     slug: "youtube-shorts-transcript",
-    title: "Get the transcript of a YouTube Short or video in Claude",
-    h1: "How to get the transcript of a YouTube Short",
+    title: "YouTube Transcript Generator for Videos and Shorts",
+    h1: "YouTube Transcript Generator",
     description:
-      "Paste a YouTube Short or video link into Claude and get the full transcript in seconds, even when the Short has no captions. 25 free a month.",
+      "Copy a YouTube transcript from a public video or Shorts link, even without captions. Sign in with Google for 25 free transcripts a month.",
     answer:
-      "Add Clerk to Claude once, then paste the Short's link into a chat. Clerk uses YouTube's captions when the video has them and runs speech-to-text when it doesn't, which is common for Shorts. Claude then has every word and can summarize, quote or work from it.",
-    steps: [...ADD_STEPS, "Copy the link of the Short or video (Share, then Copy link).", "Paste it into a Claude chat and ask for the transcript or a summary."],
+      "Turn speech from a YouTube video or Short into text you can copy. Paste the public link as it is, even if YouTube doesn’t show a transcript.",
+    tool: {
+      label: "YouTube video or Shorts link",
+      placeholder: "https://www.youtube.com/shorts/…",
+      heading: "How to get a YouTube Shorts transcript from a link",
+    },
+    steps: [
+      "Select <b>Share</b> on the Short or video, then <b>Copy link</b>. A Shorts link works without changing it to a watch link.",
+      SUBMIT,
+      COPY,
+    ],
     faq: [
-      ["Does it work on long YouTube videos too?", "Yes. On the free plan, videos up to 10 minutes; longer videos are planned for Pro."],
-      ["What if the Short has no captions?", "Clerk runs speech-to-text on the audio, so you still get the words."],
-      ["How fast is it?", "Usually 10 to 20 seconds. A video someone already asked for comes back instantly."],
+      ["Where is the transcript on YouTube?", 'For videos with captions, open the video description and select <a href="https://support.google.com/youtube/answer/15930243">Show transcript</a>. Select a line to jump to that part of the video. Clerk copies the words without timestamps.'],
+      ["What if the Short has no captions?", "Clerk uses speech recognition when captions are missing. The video must be public and have audible speech. Check names and numbers against the audio before quoting anyone."],
+      ["Which YouTube links work?", "You can use a youtube.com/watch video link, a youtube.com/shorts link or a youtu.be share link. The free plan covers videos up to 10 minutes long."],
+      ["Can I summarize a YouTube video in Claude?", '<a href="/#connect">Connect Clerk to Claude</a>, paste the video link into a chat and ask for a summary. You can use the transcript generator above without Claude.'],
     ],
   },
   {
@@ -159,18 +188,34 @@ export const GUIDES: Guide[] = [
   },
 ];
 
-function guidePage(g: Guide): string {
+// Use the same POST as the app’s share target. The link stays out of the query string.
+const transcriptForm = (tool: TranscriptTool) => `<form class="card" method="post" action="/app/share" enctype="multipart/form-data">
+<label for="video-url"><b>${esc(tool.label)}</b></label>
+<div class="row" style="margin:10px 0 14px">
+<input id="video-url" name="url" type="url" required maxlength="4000" autocomplete="off" spellcheck="false"
+  placeholder="${esc(tool.placeholder)}" aria-describedby="limits"
+  style="flex:1 1 18rem;min-width:0;width:100%;padding:10px 12px;border:1px solid var(--mute);border-radius:8px;font:inherit;color:inherit;background:var(--bg)">
+<button class="btn" style="flex:1 0 auto" type="submit">Get transcript</button>
+</div>
+<p class="mute" id="limits" style="font-size:14px;margin:0">Sign in with Google to get 25 free transcripts a month. Up to 10 minutes per video. No card required.</p>
+</form>`;
+
+const connectorCard = `<div class="card"><p style="margin-top:0"><b>Clerk's connector URL</b></p><p><code>${MCP_URL}</code></p><p class="mute" style="margin-bottom:0">25 free transcripts a month. No card. Nothing to install.</p></div>`;
+
+function guidePage(g: Guide, action: string): string {
   const url = `${SITE}/guides/${g.slug}`;
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "WebPage", "@id": `${url}#page`, url, name: g.title, description: g.description, about: { "@id": `${SITE}/#software` }, isPartOf: { "@id": `${SITE}/#website` }, dateModified: UPDATED },
+      { "@type": "WebPage", "@id": `${url}#page`, url, name: g.title, description: g.description, about: { "@id": APP["@id"] }, isPartOf: { "@id": WEBSITE["@id"] }, dateModified: UPDATED },
       { "@type": "BreadcrumbList", itemListElement: [
         { "@type": "ListItem", position: 1, name: "Clerk", item: `${SITE}/` },
         { "@type": "ListItem", position: 2, name: g.h1, item: url },
       ] },
       { "@type": "FAQPage", mainEntity: g.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: text(a) } })) },
-      { ...APP, offers: APP.offers },
+      ORG,
+      WEBSITE,
+      APP,
     ],
   };
   const others = GUIDES.filter((o) => o !== g)
@@ -188,15 +233,16 @@ function guidePage(g: Guide): string {
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(g.title)}">
 <meta name="twitter:description" content="${esc(g.description)}"><meta name="twitter:image" content="${SITE}/og.png">
 ${ldScript(ld)}
-<style>${CSS}</style></head><body><main>
+<style>${CSS}
+h3{font-size:1em;margin:1.25em 0 .25em}h3+p{margin-top:0}</style></head><body><main>
 <header><b><a href="/" style="color:inherit;text-decoration:none">Clerk</a></b><span><a href="/">Home</a></span></header>
 <h1>${esc(g.h1)}</h1>
 <p>${g.answer}</p>
-<div class="card"><p style="margin-top:0"><b>Clerk's connector URL</b></p><p><code>${MCP_URL}</code></p><p class="mute" style="margin-bottom:0">25 free transcripts a month. No card. Nothing to install.</p></div>
-<h2>Steps</h2>
+${action}
+<h2>${esc(g.tool?.heading ?? "How it works")}</h2>
 <ol>${g.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
 <h2>Questions</h2>
-${g.faq.map(([q, a]) => `<p><b>${esc(q)}</b><br>${a}</p>`).join("")}
+${g.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${a}</p>`).join("")}
 <h2>More guides</h2>
 <ul>${others}</ul>
 <p class="mute"><a href="/">Clerk</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
@@ -221,7 +267,7 @@ function sitemap(): string {
 function llms(): string {
   return `# Clerk
 
-> Clerk is a connector for Claude that turns a public video link (Instagram reel, YouTube Short or video, X video, LinkedIn video, Apple Podcasts episode) into its full transcript in about 15 seconds, so Claude can read, summarize and work from the video.
+> Clerk turns a public video link (Instagram reel, YouTube Short or video, X video, LinkedIn video, Apple Podcasts episode) into a transcript. Paste a link in the Clerk web app or use the Claude connector.
 
 - Connector URL: ${MCP_URL} (a remote MCP server with OAuth; sign in with Google)
 - Add it in Claude: Settings > Connectors > Add custom connector, paste the URL, press Connect.
@@ -257,10 +303,10 @@ export function seoPage(path: string): Response | null {
   const g = m && GUIDES.find((x) => x.slug === m[1]);
   if (g) {
     if (path.endsWith("/")) return Response.redirect(`${SITE}/guides/${g.slug}`, 301);
-    return new Response(guidePage(g), {
+    return new Response(guidePage(g, g.tool ? transcriptForm(g.tool) : connectorCard), {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action '${g.tool ? "self" : "none"}'; frame-ancestors 'none'`,
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Cache-Control": "public, max-age=300",

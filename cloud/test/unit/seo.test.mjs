@@ -40,6 +40,45 @@ describe("search and AI-answer files", () => {
     expect(faq.mainEntity).toHaveLength([...html.matchAll(/<details[^>]*><summary>/g)].length);
     expect(html).toContain("<!--JSONLD-->");
   });
+  it.each([
+    ["instagram-reel-transcript", "Instagram Transcript Generator for Reels and Videos", "Instagram Reel link"],
+    ["youtube-shorts-transcript", "YouTube Transcript Generator for Videos and Shorts", "YouTube video or Shorts link"],
+  ])("links to %s and keeps the public page and its metadata in sync", async (slug, title, label) => {
+    const path = `/guides/${slug}`;
+    const canonical = "https://clerk.discomp.cloud" + path;
+    expect(html).toContain(`href="${path}"`);
+    const response = seoPage(path);
+    const body = await response.text();
+    expect(response.headers.get("Content-Security-Policy")).toContain("form-action 'self';");
+    expect(body).toContain(`<title>${title} | Clerk</title>`);
+    expect(body).toContain(`<meta property="og:title" content="${title}">`);
+    expect(body).toContain('method="post" action="/app/share" enctype="multipart/form-data"');
+    expect(body).toContain(label);
+    expect(body).toContain("Sign in with Google");
+    expect(body).toContain("25 free transcripts");
+    expect(body).toContain("10 minutes");
+    expect(body).toContain(`rel="canonical" href="${canonical}"`);
+    const graph = JSON.parse(body.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])["@graph"];
+    const page = graph.find(n => n["@type"] === "WebPage");
+    expect(page).toMatchObject({ url: canonical, name: title });
+    const ids = graph.map(n => n["@id"]);
+    for (const ref of [page.about, page.isPartOf, graph.find(n => n["@type"].includes("SoftwareApplication")).publisher]) {
+      expect(ids).toContain(ref["@id"]);
+    }
+    const faq = graph.find(n => n["@type"] === "FAQPage");
+    expect(faq.mainEntity.length).toBeGreaterThan(0);
+    for (const q of faq.mainEntity) {
+      expect(body).toContain(`<h3>${q.name}</h3>`);
+      expect(body.replace(/<[^>]+>/g, "")).toContain(q.acceptedAnswer.text);
+    }
+  });
+  it("keeps form submissions disabled on connector guides", async () => {
+    for (const slug of ["x-video-transcript", "give-a-video-to-claude"]) {
+      const response = seoPage(`/guides/${slug}`);
+      expect(response.headers.get("Content-Security-Policy")).toContain("form-action 'none';");
+      expect(await response.text()).not.toContain("<form");
+    }
+  });
   it("each guide has its own canonical, description and h1", async () => {
     for (const g of GUIDES) {
       const t = await seoPage(`/guides/${g.slug}`).text();

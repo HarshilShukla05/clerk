@@ -3,7 +3,8 @@
  * the short guide pages that answer the searches Clerk should win.
  * The site config for the daily audit lives in the kit repo (components/seo/sites/clerk.discomp.cloud.json).
  */
-import { CSS, esc, ICON_LINK, LOGO_PATH } from "./pages";
+import { comic, publicPage } from "./public-design";
+import { esc, ICON_LINK, LOGO_PATH } from "./pages";
 
 export const SITE = "https://clerk.discomp.cloud";
 /** Bump when a page's text changes, so sitemap lastmod stays honest. */
@@ -94,7 +95,7 @@ type Guide = {
   tool?: TranscriptTool;
   slug: string;
   title: string;
-  h1: string;
+  h1: [string, string];
   description: string;
   answer: string;
   steps: string[];
@@ -113,7 +114,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "instagram-reel-transcript",
     title: "Instagram Transcript Generator for Reels and Videos",
-    h1: "Instagram Transcript Generator",
+    h1: ["Instagram", "Transcript Generator"],
     description:
       "Copy the transcript of a public Instagram Reel or video from a link. Sign in with Google for 25 free transcripts a month. No Claude account needed.",
     answer:
@@ -139,7 +140,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "youtube-shorts-transcript",
     title: "YouTube Transcript Generator for Videos and Shorts",
-    h1: "YouTube Transcript Generator",
+    h1: ["YouTube", "Transcript Generator"],
     description:
       "Copy a YouTube transcript from a public video or Shorts link, even without captions. Sign in with Google for 25 free transcripts a month.",
     answer:
@@ -164,7 +165,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "x-video-transcript",
     title: "Get the transcript of an X (Twitter) video in Claude",
-    h1: "How to get the transcript of an X (Twitter) video",
+    h1: ["How to get the transcript", "of an X (Twitter) video"],
     description:
       "Paste an X or Twitter video post link into Claude and get the full transcript in seconds with Clerk. Public posts only, 25 free a month.",
     answer:
@@ -179,7 +180,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "give-a-video-to-claude",
     title: "How to give a video link to Claude as context",
-    h1: "How to give a video to Claude",
+    h1: ["How to give a", "video to Claude"],
     description:
       "Claude can't play a video link on its own. Add Clerk and Claude gets the full transcript of reels, Shorts, YouTube, X and LinkedIn videos as context.",
     answer:
@@ -194,20 +195,24 @@ export const GUIDES: Guide[] = [
 ];
 
 // Use the same POST as the app’s share target. The link stays out of the query string.
-const transcriptForm = (tool: TranscriptTool) => `<form class="card" method="post" action="/app/share" enctype="multipart/form-data">
-<label for="video-url"><b>${esc(tool.label)}</b></label>
-<div class="row" style="margin:10px 0 14px">
+const transcriptForm = (tool: TranscriptTool) => `<form method="post" action="/app/share" enctype="multipart/form-data">
+<label for="video-url">${esc(tool.label)}</label>
+<div class="copybox">
 <input id="video-url" name="url" type="url" required maxlength="4000" autocomplete="off" spellcheck="false"
-  placeholder="${esc(tool.placeholder)}" aria-describedby="limits"
-  style="flex:1 1 18rem;min-width:0;width:100%;padding:10px 12px;border:1px solid var(--mute);border-radius:8px;font:inherit;color:inherit;background:var(--bg)">
-<button class="btn" style="flex:1 0 auto" type="submit">Get transcript</button>
+  placeholder="${esc(tool.placeholder)}" aria-describedby="limits">
+<button class="btn" type="submit">Get transcript</button>
 </div>
-<p class="mute" id="limits" style="font-size:14px;margin:0">Sign in with Google to get 25 free transcripts a month. Up to 10 minutes per video. No card required.</p>
+<div id="limits">
+  <div class="under"><span><b>25 free transcripts</b> a month</span><span>Up to <b>10 minutes</b> per video</span></div>
+  <p>Sign in with Google. No card required.</p>
+</div>
 </form>`;
 
-const connectorCard = `<div class="card"><p style="margin-top:0"><b>Clerk's connector URL</b></p><p><code>${MCP_URL}</code></p><p class="mute" style="margin-bottom:0">25 free transcripts a month. No card. Nothing to install.</p></div>`;
+const connectorCard = `<b>Clerk’s connector URL</b>
+<div class="copybox"><code>${MCP_URL}</code><a class="btn" href="/#connect">Set up Clerk</a></div>
+<div class="under"><span><b>25 free transcripts</b> a month</span><span>No card</span><span>Nothing to install</span></div>`;
 
-function guidePage(g: Guide, action: string): string {
+function guidePage(g: Guide): Response {
   const url = `${SITE}/guides/${g.slug}`;
   const ld = {
     "@context": "https://schema.org",
@@ -215,7 +220,7 @@ function guidePage(g: Guide, action: string): string {
       { "@type": "WebPage", "@id": `${url}#page`, url, name: g.title, description: g.description, about: { "@id": APP["@id"] }, isPartOf: { "@id": WEBSITE["@id"] }, dateModified: UPDATED },
       { "@type": "BreadcrumbList", itemListElement: [
         { "@type": "ListItem", position: 1, name: "Clerk", item: `${SITE}/` },
-        { "@type": "ListItem", position: 2, name: g.h1, item: url },
+        { "@type": "ListItem", position: 2, name: g.h1.join(" "), item: url },
       ] },
       { "@type": "FAQPage", mainEntity: g.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: text(a) } })) },
       ORG,
@@ -224,9 +229,9 @@ function guidePage(g: Guide, action: string): string {
     ],
   };
   const others = GUIDES.filter((o) => o !== g)
-    .map((o) => `<li><a href="/guides/${o.slug}">${esc(o.h1)}</a></li>`)
+    .map((o) => `<li><a href="/guides/${o.slug}">${esc(o.h1.join(" "))}</a></li>`)
     .join("");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  const head = `
 <title>${esc(g.title)} | Clerk</title>
 <meta name="description" content="${esc(g.description)}">
 <link rel="canonical" href="${url}">
@@ -237,21 +242,29 @@ ${ICON_LINK}
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(g.title)}">
 <meta name="twitter:description" content="${esc(g.description)}"><meta name="twitter:image" content="${SITE}/og.png">
-${ldScript(ld)}
-<style>${CSS}
-h3{font-size:1em;margin:1.25em 0 .25em}h3+p{margin-top:0}</style></head><body><main>
-<header><b><a href="/" style="color:inherit;text-decoration:none">Clerk</a></b><span><a href="/">Home</a></span></header>
-<h1>${esc(g.h1)}</h1>
-<p>${g.answer}</p>
-${action}
-<h2>${esc(g.tool?.heading ?? "How it works")}</h2>
-<ol>${g.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
-<h2>Questions</h2>
-${g.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${a}</p>`).join("")}
-<h2>More guides</h2>
-<ul>${others}</ul>
-<p class="mute"><a href="/">Clerk</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
-</main></body></html>`;
+${ldScript(ld)}`;
+  const body = `
+<header class="hero${g.tool ? "" : " connector"}"><div class="wrap">
+  <div class="hero-copy">
+    <h1><span class="l1">${esc(g.h1[0])}</span> <span class="l2">${esc(g.h1[1])}</span></h1>
+    <p class="sub">${g.answer}</p>
+    ${g.tool ? transcriptForm(g.tool) : connectorCard}
+  </div>
+  ${comic}
+</div></header>
+<section class="instructions"><div class="wrap">
+  <h2>${esc(g.tool?.heading ?? "How it works")}</h2>
+  <ol class="steps">${g.steps.map(s => `<li class="step"><p>${s}</p></li>`).join("")}</ol>
+</div></section>
+<section class="faq"><div class="wrap">
+  <h2>Questions<span class="mark">?</span></h2>
+  <div>${g.faq.map(([q, a], i) => `<details${i === 0 ? " open" : ""}><summary><h3>${esc(q)}</h3></summary><p>${a}</p></details>`).join("")}</div>
+</div></section>
+<section class="related"><div class="wrap">
+  <h2>More guides</h2>
+  <ul>${others}</ul>
+</div></section>`;
+  return publicPage(head, body, g.tool ? "self" : "none");
 }
 
 function robots(): string {
@@ -284,7 +297,7 @@ function llms(): string {
 
 ## Guides
 
-${GUIDES.map((g) => `- [${g.h1}](${SITE}/guides/${g.slug}): ${g.description}`).join("\n")}
+${GUIDES.map((g) => `- [${g.h1.join(" ")}](${SITE}/guides/${g.slug}): ${g.description}`).join("\n")}
 
 ## Pages
 
@@ -308,15 +321,7 @@ export function seoPage(path: string): Response | null {
   const g = m && GUIDES.find((x) => x.slug === m[1]);
   if (g) {
     if (path.endsWith("/")) return Response.redirect(`${SITE}/guides/${g.slug}`, 301);
-    return new Response(guidePage(g, g.tool ? transcriptForm(g.tool) : connectorCard), {
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action '${g.tool ? "self" : "none"}'; frame-ancestors 'none'`,
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
-        "Cache-Control": "public, max-age=300",
-      },
-    });
+    return guidePage(g);
   }
   return null;
 }

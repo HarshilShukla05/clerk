@@ -155,8 +155,26 @@ try {
   assert.equal(requests, 0);
   assert.equal(await page.inputValue("#link"), reel + "?igsh=abc");
   // Sign-in restores the link without starting a transcript.
+  // Compare the rendered controls, so a fallback to the utility theme fails here.
+  const brand = () => page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    type: getComputedStyle(document.querySelector("h1")).fontFamily,
+    button: getComputedStyle(document.querySelector(".hero-copy .btn")).backgroundColor,
+    logo: document.querySelector("nav .logo svg").outerHTML,
+  }));
+  await page.goto(base + "/");
+  const landingBrand = await brand();
   const openTool = async (slug, label, link) => {
     await page.goto(base + "/guides/" + slug);
+    assert.deepEqual(await brand(), landingBrand);
+    const submit = await page.locator("form button").boundingBox();
+    assert(submit.height >= 44 && submit.y + submit.height <= page.viewportSize().height);
+    const question = page.locator("summary").first();
+    await question.focus();
+    await question.press("Enter");
+    assert(await page.locator("details p").first().isHidden());
+    await question.press("Enter");
+    assert(await page.locator("details p").first().isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByLabel(label).fill(link);
     await page.getByRole("button", { name: "Get transcript" }).click();

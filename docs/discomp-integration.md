@@ -75,6 +75,11 @@ its owner's links. Its results never enter Clerk's shared cache.
    discomp pulls without credentials, so the repository needs `allUsers` as reader
    before the pilot. Get the per-platform digests with
    `docker buildx imagetools inspect <image>:<tag>`.
+   Current tested image (build of 7b7194a, 2026-12-16, smoke test passed):
+   `DISCOMP_IMAGE=us-central1-docker.pkg.dev/discomp/clerk/clerk-job@x86_64=sha256:1f4e10e2b8dd440b7fccb2dad0c5b7cdc8dd88867294ac1a970de8429be5b14f,aarch64=sha256:74a1908faf4e60b3789bece405402e7061807468c83815f5286342c08f67b2a0`
+   Both platforms: 13 gzip layers, about 800 MiB compressed, 1.6 GiB unpacked.
+   The job exits 0 with one JSON line, 65 when the output is too large, 66 for no
+   speech, 67 for a video over the plan limit, and 1 for any other failure.
 3. Deploy the Discomp machine report, JSON routes and the join page first.
    Apply cloud/migrations/0004_private_fleet.sql to the pilot D1 database.
    Set DISCOMP_KEY_SECRET as a Worker secret with 32 random bytes in base64.

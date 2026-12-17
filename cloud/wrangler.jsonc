@@ -19,6 +19,9 @@
     // Google OAuth client ID (public). Its secret is the OAUTH_CLIENT_SECRET secret.
     "OAUTH_CLIENT_ID": "1076098912993-mn16qhmr0onlsc9ca0aj3fmf107gqdl1.apps.googleusercontent.com",
     "DODO_ENV": "test_mode",
+    // "Your machine": the tested clerk-job image (public, per-CPU digests). See docs/discomp-integration.md.
+    // Also needs the DISCOMP_KEY_SECRET secret. The DISCOMP_PILOT_USERS secret limits it to listed users.
+    "DISCOMP_IMAGE": "us-central1-docker.pkg.dev/discomp/clerk/clerk-job@x86_64=sha256:1f4e10e2b8dd440b7fccb2dad0c5b7cdc8dd88867294ac1a970de8429be5b14f,aarch64=sha256:74a1908faf4e60b3789bece405402e7061807468c83815f5286342c08f67b2a0",
     "MONITORED_NODE": "trinity",
     // trinity (India) cannot reach TikTok: refuse at once until a node can (proxy or WARP).
     "UNAVAILABLE_SITES": "tiktok.com"

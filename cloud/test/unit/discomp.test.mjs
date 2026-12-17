@@ -211,6 +211,22 @@ it("charges the shared plan once for offline fallback and stores no private job"
   expect(db.prepare("SELECT * FROM private_jobs").get()).toBeUndefined();
 });
 
+it("limits the plan to pilot users while DISCOMP_PILOT_USERS is set", async () => {
+  const { env, requests } = fixture();
+  await connect(env, user, token);
+  const cookie = (await sessionCookie(env, user.id)).split(";")[0];
+  const own = () => ownPage(env, new Request(env.PUBLIC_URL + "/own", { headers: { cookie } }));
+  env.DISCOMP_PILOT_USERS = "someone-else";
+  expect((await own()).status).toBe(503);
+  expect(await privateTranscript(env, user, "key", url, "hi", 600)).toBeNull();
+  expect(requests).toHaveLength(0);
+  env.DISCOMP_PILOT_USERS = " someone-else , a ";
+  expect((await own()).status).toBe(200);
+  expect((await privateTranscript(env, user, "key", url, "hi", 600)).transcript.text).toBe("private words");
+  env.DISCOMP_PILOT_USERS = "";
+  expect((await own()).status).toBe(200);
+});
+
 it("does not enable a pilot with only one setting", async () => {
   const { env, api } = fixture();
   const request = new Request(env.PUBLIC_URL + "/own");

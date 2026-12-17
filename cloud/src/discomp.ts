@@ -48,8 +48,15 @@ async function encryption(env: Env, user: User, fleet: string, iv: Uint8Array) {
     params: { name: "AES-GCM", iv, additionalData: encoder.encode(JSON.stringify([user.id, user.google_sub, fleet])) },
   };
 }
-export function enabled(env: Env) {
+/** May this user use "Your machine" now: both settings are present, and the user is a pilot user while a pilot list is set. */
+export function configured(env: Env) {
   return !!env.DISCOMP_KEY_SECRET && !!env.DISCOMP_IMAGE;
+}
+export function enabled(env: Env, user: { id: string }) {
+  if (!configured(env)) return false;
+  const pilot = env.DISCOMP_PILOT_USERS?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
+  if (!pilot.length) return true;
+  return pilot.includes(user.id);
 }
 export function linkFor(env: Env, user: User) {
   return env.DB.prepare("SELECT fleet_id,sealed_key FROM discomp_links WHERE user_id=?1").bind(user.id).first<Link>();
@@ -159,7 +166,7 @@ export async function privateTranscript(
   lang: string | undefined,
   maxSeconds: number,
 ) {
-  if (!enabled(env)) return null;
+  if (!enabled(env, user)) return null;
   const link = await linkFor(env, user);
   if (!link) return null;
   if (lang && !/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(lang))

@@ -79,7 +79,7 @@ export async function getTranscript(
     const acct = await accountSummary(env, user);
     // "Your machine" users: the shared cache first (instant, free, reveals nothing about them),
     // then their own machine, then the shared service as a counted fallback.
-    if (enabled(env) && (!opts.mode || opts.mode === "auto") && (await linkFor(env, user))) {
+    if (enabled(env, user) && (!opts.mode || opts.mode === "auto") && (await linkFor(env, user))) {
       const shared = await readCached(env, key);
       if (shared) {
         ctx.waitUntil(
@@ -110,7 +110,7 @@ export async function getTranscript(
       throw new ClerkError(
         "QUOTA",
         `You used all ${acct.plan.monthlyTranscripts} transcripts of the ${acct.plan.name} plan this month.` +
-          (enabled(env) ? " Run Clerk on your own computer, no limit: clerk.discomp.cloud/own" :
+          (enabled(env, user) ? " Run Clerk on your own computer, no limit: clerk.discomp.cloud/own" :
            acct.plan.id === "free" ? ` Upgrade at ${publicUrl(env)}/account` : " The limit resets on the 1st (UTC)."),
       );
     }

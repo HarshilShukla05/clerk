@@ -1,6 +1,6 @@
 import { ClerkError } from "./canonical";
 import { getUser } from "./db";
-import { connect, eligible, enabled, fleetStatus, linkFor } from "./discomp";
+import { configured, connect, eligible, enabled, fleetStatus, linkFor } from "./discomp";
 import type { Env } from "./env";
 import { esc, page } from "./pages";
 import { sameOrigin, sessionUserId } from "./session";
@@ -17,10 +17,11 @@ export async function ownPage(env: Env, request: Request) {
       status,
       { "Cache-Control": "private, no-store" },
     );
-  if (!enabled(env)) return render("<p>Private Fleet is not available yet.</p>", 503);
+  if (!configured(env)) return render("<p>Private Fleet is not available yet.</p>", 503);
   const uid = await sessionUserId(env, request);
   const user = uid && (await getUser(env, uid));
   if (!user) return new Response(null, { status: 302, headers: { Location: "/login?next=own" } });
+  if (!enabled(env, user)) return render("<p>Private Fleet is not available yet.</p>", 503);
   const disconnect =
     '<form method="post" action="/own"><button class="btn ghost" name="action" value="disconnect">Disconnect and delete private transcripts</button></form>';
   try {

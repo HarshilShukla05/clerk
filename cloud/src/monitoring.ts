@@ -1,6 +1,6 @@
 import { SUPPORTED_SITES } from "./canonical";
 
-const serviceErrors = new Set([
+export const serviceErrors = new Set([
   "INTERNAL", "NO_NODES", "BUSY", "TIMEOUT", "DISPATCH_INTERRUPTED", "FETCH_FAILED", "STT_FAILED", "STT_UNAVAILABLE",
 ]);
 
@@ -20,6 +20,10 @@ function site(url: string | null) {
   } catch {
     return "Other";
   }
+}
+
+export function elevated(failures: number, attempts: number) {
+  return failures >= 3 && failures >= attempts * 0.25;
 }
 
 export function reviewFailures(rows: RequestSample[], now: number) {
@@ -44,7 +48,7 @@ export function reviewFailures(rows: RequestSample[], now: number) {
   return {
     attempts,
     failures,
-    elevated: failures >= 3 && failures >= attempts * 0.25,
+    elevated: elevated(failures, attempts),
     patterns: [...groups.values()].filter(g => g.count).sort((a, b) => b.count - a.count),
   };
 }

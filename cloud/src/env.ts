@@ -13,6 +13,8 @@ export interface Env {
   /** Comma-separated sites to refuse at once, e.g. "tiktok.com" while no node can reach it. */
   UNAVAILABLE_SITES?: string;
   MONITORED_NODE?: string;
+  /** Optional secret, limited to Issues on the Clerk repository. */
+  CLERK_ISSUES_TOKEN?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
   /** Worker version metadata (wrangler version_metadata binding). */
   CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };

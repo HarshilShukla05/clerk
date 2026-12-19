@@ -87,3 +87,16 @@ Checked with an overflow and overlap audit at 320, 375, 768, 844×390 (landscape
   - Pro has no price.
   - The FAQ says "around ten seconds", but `/status` showed about 16 s on average.
   - The demo chats and reel titles are made-up examples.
+
+## Public guides and legal pages
+
+The Worker reads four marked sections in `landing/index.html` to render public pages.
+Keep the font links and styles in `theme`, the header links in `nav`, the illustrated
+frames in `comic` and the footer in `footer`. Keep the home page scripts outside
+these sections. The guides use the static example when no script runs.
+
+Use `cloud/src/public-design.ts` for the public page layout. Use the two parts of
+each guide heading for the ink line and the outlined line. Keep the URL field and
+submit button above the illustration on phones. In `cloud`, run `npm test` to check
+the shared markup and `npm run test:share` with the local test Worker and fake Google
+service to check the rendered branding, keyboard controls and transcript flow.

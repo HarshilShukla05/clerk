@@ -149,16 +149,40 @@ try {
   assert.equal(page.url(), base + "/app");
   await submitShare({ title: "A Reel without a link" });
   await status("No link came through");
+  assert(await page.isVisible("#android"));
   await submitShare({ text: "Watch this! " + reel + "?igsh=abc", title: "A Reel" });
   await status("Sign in first");
   assert(await page.isHidden("#install"));
   assert.equal(requests, 0);
   assert.equal(await page.inputValue("#link"), reel + "?igsh=abc");
   // Sign-in restores the link without starting a transcript.
+  // Compare the rendered controls, so a fallback to the utility theme fails here.
+  const brand = () => page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    type: getComputedStyle(document.querySelector("h1")).fontFamily,
+    button: getComputedStyle(document.querySelector(".hero-copy .btn")).backgroundColor,
+    logo: document.querySelector("nav .logo svg").outerHTML,
+  }));
+  await page.goto(base + "/");
+  const landingBrand = await brand();
   const openTool = async (slug, label, link) => {
     await page.goto(base + "/guides/" + slug);
+    assert.deepEqual(await brand(), landingBrand);
+    const submit = await page.locator("form button").boundingBox();
+    assert(submit.height >= 44 && submit.y + submit.height <= page.viewportSize().height);
+    const question = page.locator("summary").first();
+    await question.focus();
+    await question.press("Enter");
+    assert(await page.locator("details p").first().isHidden());
+    await question.press("Enter");
+    assert(await page.locator("details p").first().isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.getByLabel(label).fill(link);
+    const field = page.getByLabel(label);
+    await field.fill("not a link");
+    await page.getByRole("button", { name: "Get transcript" }).click();
+    assert(await field.evaluate(el => el.validity.typeMismatch));
+    assert.equal(page.url(), base + "/guides/" + slug);
+    await field.fill(link);
     await page.getByRole("button", { name: "Get transcript" }).click();
     await page.waitForURL(base + "/app");
   };
@@ -169,6 +193,11 @@ try {
   assert.equal(requests, 0);
   await page.click("#login");
   await status("Link ready");
+  assert.equal(await page.innerText("#submit"), "Get transcript");
+  assert(await page.isHidden("#android"));
+  const linkBox = await page.locator("#link").boundingBox();
+  const confirmBox = await page.locator("#submit").boundingBox();
+  assert(confirmBox.y >= linkBox.y + linkBox.height && confirmBox.height >= 44);
   assert(await page.isHidden("#install"));
   assert.equal(await page.inputValue("#link"), reel + "?igsh=abc");
   assert.equal(requests, 0);
@@ -305,6 +334,16 @@ try {
   await page.click('a[href="/account#keys"]');
   assert(await page.locator('input[name="name"]').isVisible());
   console.log("ok - chat-first landing, developer guides, copied commands, direct key setup");
+
+  const desktop = await context.newPage();
+  await desktop.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Desktop" });
+    Object.defineProperty(navigator, "maxTouchPoints", { value: 0 });
+  });
+  await desktop.goto(base + "/app");
+  assert(await desktop.isHidden("#iphone"));
+  assert(await desktop.isHidden("#android"));
+  await desktop.close();
 
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { value: "iPhone" }));
   await page.goto(base + "/app");

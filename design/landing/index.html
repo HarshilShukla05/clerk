@@ -170,12 +170,12 @@ section{padding:110px 0}
 .panel .scene img{position:absolute;right:-14%;bottom:-16%;width:92%}
 .panel .num{position:absolute;top:10px;left:10px;z-index:3;width:30px;height:30px;display:grid;place-items:center;background:var(--ink);color:var(--white);border-radius:99px;font:700 14px/1 var(--mono)}
 .panel .time{position:absolute;top:12px;right:12px;z-index:3;font:600 12px/1 var(--mono);background:var(--white);border:2px solid var(--ink);padding:5px 8px;border-radius:7px}
-.bubble{position:absolute;z-index:3;left:6%;top:16%;max-width:60%;background:var(--white);border:var(--b);border-radius:16px;padding:.4em .55em;font:700 clamp(15px,7cqw,21px)/1.05 var(--hand)}
+.bubble{position:absolute;z-index:3;left:6%;top:max(44px,16%);max-width:65%;background:var(--white);border:var(--b);border-radius:16px;padding:.4em .55em;font:700 clamp(15px,7cqw,21px)/1.05 var(--hand)}
 .bubble::after{content:"";position:absolute;left:auto;right:22px;bottom:-12px;width:18px;height:18px;background:var(--white);border-right:var(--b);border-bottom:var(--b);transform:rotate(45deg) skew(10deg,10deg)}
-.bubble code{font:600 clamp(9.5px,4.2cqw,12px)/1.2 var(--mono);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;background:var(--paper2);padding:2px 5px;border-radius:5px;display:inline-block;margin-top:3px}
-.bubble.think{border-radius:40px}
-.dots i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:9px;background:var(--ink);animation:jump 1s infinite}
-.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+.bubble.think{border-radius:40px;text-align:center;padding-inline:.9em}
+.bubble.think::before,.bubble.think::after{content:"";position:absolute;border:2px solid var(--ink);border-radius:50%;background:var(--white);transform:none}
+.bubble.think::before{right:27%;bottom:-.82em;width:.53em;height:.53em}
+.bubble.think::after{right:18%;bottom:-1.26em;width:.24em;height:.24em}
 .panel p{margin:0;padding:6cqw 6.5cqw 7cqw;font:700 clamp(20px,9.6cqw,27px)/1.05 var(--hand)}
 .panel p small{display:block;font:400 14px/1.4 var(--body);color:var(--mute);margin-top:6px}
 .burst{position:absolute;z-index:2;left:8%;top:52%;width:26%;animation:pulse 1.6s ease-in-out infinite}
@@ -298,7 +298,6 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 @keyframes blink{50%{opacity:0}}
 @keyframes rot{to{transform:rotate(360deg)}}
 @keyframes slide{to{transform:translateX(-50%)}}
-@keyframes jump{30%{transform:translateY(-5px)}60%{transform:none}}
 @keyframes pulse{50%{transform:scale(1.12) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.panel{opacity:1;transform:none}}
 
@@ -322,11 +321,12 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
   .panels{grid-template-columns:1fr 1fr;gap:14px}
   .panel .scene{aspect-ratio:3/4}
   .panel .scene img{width:85%;bottom:-15%}
-  .panel .time,.panel .bubble code{display:none}
+  .panel .time{display:none}
   .panel p small{font-size:13px}
   .panel .num{width:21px;height:21px;font-size:11px;left:6px;top:6px}
-  .panel .bubble{max-width:87%;font-size:clamp(14px,4vw,19px)}
+  .panel .bubble{top:max(30px,16%);max-width:90%;padding-inline:.4em;font-size:clamp(14px,4vw,19px)}
   .panel p{font-size:clamp(17px,5vw,23px)}
+  @container (max-width:150px){.panel .scene img{bottom:-19%}}
   .tab span:not(.av){display:none}.tab{padding:4px}.tab .av{width:46px;height:46px}
   .crowd img:nth-child(n+6){display:none}
   .copybox code{font-size:13px}
@@ -426,15 +426,15 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
     <article class="panel">
       <div class="scene" style="--bg:var(--lilac)">
         <span class="num">1</span><span class="time">1:14 AM</span>
-        <div class="bubble">“how much<br>garlic?”</div>
+        <div class="bubble">“wait… that’s a<br>whole business”</div>
         <img src="peeps/mo-scroll.svg" alt="Mo stares at his phone in awe.">
       </div>
-      <p>Find a public Reel.<small>Tap the share arrow.</small></p>
+      <p>Mo has an idea.<small>Tap Share on a public Reel.</small></p>
     </article>
     <article class="panel">
       <div class="scene" style="--bg:var(--sky)">
         <span class="num">2</span><span class="time">+2 s</span>
-        <div class="bubble">“send to Clerk”<br><code>instagram.com/reel/…</code></div>
+        <div class="bubble">“no way I’m<br>typing all that”</div>
         <img src="peeps/mo-paste.svg" alt="Mo, focused, shares the link with Clerk.">
       </div>
       <p>Choose Clerk.<small>Or <a href="#top">paste the link here</a>.</small></p>
@@ -442,7 +442,7 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
     <article class="panel">
       <div class="scene" style="--bg:var(--mark)">
         <span class="num">3</span><span class="time">+5 s</span>
-        <div class="bubble think"><span class="dots"><i></i><i></i><i></i></span>&nbsp; Transcribing…</div>
+        <div class="bubble think">“did it get<br>the prices?”</div>
         <img src="peeps/mo-wait.svg" alt="Mo raises an eyebrow while Clerk works.">
       </div>
       <p>Get the transcript.<small>Clerk uses captions or transcribes the audio.</small></p>
@@ -450,11 +450,11 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
     <article class="panel">
       <div class="scene" style="--bg:var(--mint)">
         <span class="num">4</span><span class="time">+15 s</span>
-        <div class="bubble">“four cloves!”</div>
+        <div class="bubble">“…it’s all<br>here??”</div>
         <svg class="burst" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2l9 22 22-12-6 24 24 4-20 14 16 18-24-2 2 24-17-17-11 21-6-24-22 10 10-22-22-8 22-10-12-20 24 4z" fill="#FF4A1C" stroke="#141414" stroke-width="3" stroke-linejoin="round"/></svg>
-        <img src="peeps/mo-win.svg" alt="Mo finds the amount in the transcript.">
+        <img src="peeps/mo-win.svg" alt="Mo grins at the full transcript on his phone.">
       </div>
-      <p>Paste it anywhere.<small>Notes, a chat, your shopping list.</small></p>
+      <p>Paste it anywhere.<small>Save it in Notes or ask Claude about it.</small></p>
     </article>
   </div>
 </div></section>

@@ -32,11 +32,6 @@ header.connector h1 .l2{font-size:inherit}
 .hero-copy label{font-weight:600;font-size:16px}
 .hero-copy .copybox{max-width:none;margin-top:8px}
 .hero-copy code{user-select:all;white-space:normal;overflow-wrap:anywhere}
-.copybox input{flex:1;min-width:0;background:none;border:none;font:500 16px/1.5 var(--body);color:inherit;text-overflow:ellipsis;padding:7px 0}
-.copybox input::placeholder{color:var(--mute);opacity:1}
-.copybox:has(input:focus){box-shadow:5px 5px 0 var(--hot)}
-.copybox input:focus{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
-.copybox .btn{justify-content:center;min-height:44px}
 #limits p{margin:5px 0 0;color:var(--mute);font-size:14px}
 .stage .spin{right:0}
 .stage .frame.after{right:2%}

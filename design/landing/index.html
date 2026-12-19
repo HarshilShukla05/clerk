@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Clerk | Video transcripts in your browser or Claude</title>
 <meta name="description" content="Paste an Instagram Reel, YouTube Short or X video link to get a transcript you can copy. Use Clerk in your browser or in Claude. 25 free transcripts a month.">
-<meta property="og:title" content="Clerk — Don't rewatch it. Read it.">
-<meta property="og:description" content="Turn public Instagram Reels, YouTube Shorts and X videos into text in your browser or in Claude.">
+<meta property="og:title" content="Clerk | Transcripts for Reels, Shorts and podcasts">
+<meta property="og:description" content="Get a transcript from a public video link. Copy it to your clipboard or use it in Claude.">
 <meta property="og:url" content="https://clerk.discomp.cloud/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Clerk">
@@ -14,8 +14,8 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Mo holding a phone, next to the Clerk headline.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Clerk — Don't rewatch it. Read it.">
-<meta name="twitter:description" content="Turn public Instagram Reels, YouTube Shorts and X videos into text in your browser or in Claude.">
+<meta name="twitter:title" content="Clerk | Transcripts for Reels, Shorts and podcasts">
+<meta name="twitter:description" content="Get a transcript from a public video link. Copy it to your clipboard or use it in Claude.">
 <meta name="twitter:image" content="https://clerk.discomp.cloud/og.png">
 <link rel="canonical" href="https://clerk.discomp.cloud/">
 <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512">
@@ -54,7 +54,7 @@ img{display:block;max-width:100%}
 .btn.ghost{background:var(--white);color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
 .btn.ghost:hover{box-shadow:5px 5px 0 var(--ink)}
 .sticker{display:inline-flex;align-items:center;gap:8px;font:600 13px/1 var(--body);padding:8px 12px;border:2px solid var(--ink);border-radius:99px;background:var(--white)}
-.dot{width:8px;height:8px;border-radius:99px;background:#1db954;box-shadow:0 0 0 3px #1db95433}
+
 .eyebrow{font:600 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 h2{font:800 clamp(38px,5.4vw,72px)/.95 var(--display);letter-spacing:-.035em;margin:12px 0 18px}
 .lede{font-size:clamp(17px,1.5vw,19px);color:var(--mute);max-width:36em;margin:0}
@@ -81,6 +81,11 @@ h1 .l2{color:var(--white);-webkit-text-stroke:.045em var(--ink);paint-order:stro
 .copybox{display:flex;align-items:center;gap:6px;max-width:520px;background:var(--white);border:var(--b);border-radius:16px;padding:7px 7px 7px 16px;box-shadow:var(--shadow)}
 .copybox code{flex:1;min-width:0;font:500 15px/1.3 var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .copybox .btn{box-shadow:none;border-radius:10px;padding:11px 16px}
+.copybox input{flex:1;min-width:0;background:none;border:none;font:500 16px/1.5 var(--body);color:inherit;text-overflow:ellipsis;padding:7px 0}
+.copybox input::placeholder{color:var(--mute);opacity:1}
+.copybox:has(input:focus){box-shadow:5px 5px 0 var(--hot)}
+.copybox input:focus{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+.copybox .btn{justify-content:center;min-height:44px}
 .copybox .btn.done{background:var(--mint);color:var(--ink)}
 .under{display:flex;flex-wrap:wrap;gap:8px 18px;margin:18px 0 0;font-size:14px;color:var(--mute)}
 .under b{color:var(--ink)}
@@ -104,12 +109,12 @@ h1 .l2{color:var(--white);-webkit-text-stroke:.045em var(--ink);paint-order:stro
 .scrub .tr{flex:1;height:4px;border-radius:9px;background:#0002;position:relative}
 .scrub .tr i{position:absolute;left:0;top:0;bottom:0;width:33%;background:var(--hot);border-radius:9px}
 .scrub .tr i::after{content:"";position:absolute;right:-5px;top:-4px;width:12px;height:12px;border-radius:99px;background:var(--hot);border:2px solid var(--ink)}
-.paper{position:absolute;z-index:3;left:6%;right:-3%;bottom:5%;background:var(--white);border:var(--b);border-radius:12px;box-shadow:var(--shadow);transform:rotate(-2deg);padding:.8em .9em .9em;font:clamp(11px,2.3cqw,12.5px)/1.5 var(--mono)}
+.paper{position:absolute;z-index:3;left:6%;right:4%;bottom:5%;background:var(--white);border:var(--b);border-radius:12px;box-shadow:var(--shadow);transform:rotate(-2deg);padding:.8em .9em .9em;font:clamp(11px,2.3cqw,12.5px)/1.5 var(--mono)}
 .paper header{display:flex;justify-content:space-between;align-items:center;font:600 .9em/1 var(--mono);color:var(--mute);border-bottom:1.5px dashed #0003;padding-bottom:.6em;margin-bottom:.6em}
 .paper header b{color:#137343}
-.paper .txt{min-height:6em}
+.paper .txt{min-height:4.5em}
 .paper .txt::after{content:"";display:inline-block;width:.55em;height:1.1em;background:var(--ink);vertical-align:-.2em;margin-left:2px;animation:blink 1s steps(1) infinite}
-.spin{position:absolute;z-index:4;right:-4%;top:4%;width:22%;aspect-ratio:1}
+.spin{position:absolute;z-index:4;right:0;top:4%;width:22%;aspect-ratio:1}
 .spin svg{width:100%;height:100%;animation:rot 14s linear infinite}
 .spin b{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(15px,4cqw,22px)/1 var(--display)}
 
@@ -119,6 +124,33 @@ h1 .l2{color:var(--white);-webkit-text-stroke:.045em var(--ink);paint-order:stro
   .frame .paper{padding:.6em .7em;font-size:clamp(10px,3.2cqw,11px)}
   .paper header b{display:none}
   .frame .scrub{gap:5px;padding-inline:5px;font-size:8px}
+}
+
+.picker{position:relative;display:inline-flex;align-items:center;gap:.25em;font-size:1.16em;min-height:44px}
+.picker select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font:500 18px var(--body)}
+.picker:has(:focus-visible){outline:3px solid var(--ink);outline-offset:6px;border-radius:8px}
+.arrow{width:.56em;aspect-ratio:1;border-radius:50%;background:var(--mark);border:var(--b);box-shadow:3px 3px var(--ink);display:grid;place-items:center;transition:transform .2s}
+.arrow::before{content:"";width:30%;height:30%;border:solid var(--ink);border-width:0 .045em .045em 0;transform:translateY(-15%) rotate(45deg)}
+.picker:hover .arrow{transform:translateY(2px)}
+.hero-copy:has(.picker) h1{font-size:clamp(30px,13.6cqw,100px);letter-spacing:-.038em;margin:0 0 30px}
+.hero-copy:has(.picker) .sub{max-width:24em;text-wrap:pretty}
+.hero-copy .sub a{white-space:nowrap;text-decoration-color:var(--hot);text-underline-offset:.16em;text-decoration-thickness:2px}
+section{scroll-margin-top:64px}
+@media(max-width:980px){
+  .hero:has(.picker){padding-top:24px}
+  .hero:has(.picker) .wrap{max-width:650px}
+  .hero-copy:has(.picker) .copybox{max-width:none}
+}
+@media(max-width:560px){
+  .hero-copy:has(.picker) h1{margin-bottom:20px}
+  .hero-copy:has(.picker) .sub{margin-bottom:18px}
+  .under{font-size:12px;gap:4px 10px;margin-top:14px}
+  .hero-copy .copybox{padding-left:10px}
+  .hero-copy .copybox .btn{padding-inline:10px;font-size:14px}
+}
+@media(max-width:370px){
+  .hero-copy .copybox:has(input){flex-direction:column;align-items:stretch;padding:6px}
+  .hero-copy input{padding-left:8px}
 }
 
 /* ───────── MARQUEE ───────── */
@@ -205,7 +237,7 @@ section{padding:110px 0}
 .step h3{font:700 clamp(21px,2vw,24px)/1.1 var(--display);letter-spacing:-.02em;margin:0 0 8px;padding-right:clamp(56px,6vw,72px)}
 .step p{margin:0;color:var(--mute);font-size:15.5px}
 .step .copybox{box-shadow:none;margin-top:16px;padding:5px 5px 5px 12px}
-.step .copybox code{font-size:13px}
+.step .copybox code{font-size:13px;user-select:all;overflow-wrap:anywhere;white-space:normal}
 .step .copybox .btn{padding:9px 12px;font-size:14px}
 .kbd{font:500 13px var(--mono);background:var(--paper2);border:1.5px solid #0002;border-bottom-width:3px;padding:1px 6px;border-radius:6px;color:var(--ink);white-space:nowrap}
 .more-ways{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 28px;font-size:15px}
@@ -231,7 +263,7 @@ section{padding:110px 0}
 .plan.byo .btn{background:var(--mark);color:var(--ink);border-color:var(--mark);box-shadow:3px 3px 0 var(--hot)}
 .plan .tag{position:absolute;top:-16px;right:18px;font:700 22px/1 var(--hand);background:var(--mark);color:var(--ink);border:var(--b);padding:5px 10px;border-radius:8px;transform:rotate(4deg)}
 .plan.pro .tag{background:var(--sky)}
-.plan .peek{position:absolute;right:-8px;bottom:calc(100% - 26px);width:110px;pointer-events:none}
+.plan .peek{position:absolute;right:0;bottom:calc(100% - 26px);width:110px;pointer-events:none}
 .plan.byo .peek{right:auto;left:10px;width:120px}
 .fine{margin:30px 0 0;color:var(--mute);font-size:14px;text-align:center}
 
@@ -247,9 +279,9 @@ details p{margin:12px 0 0;color:var(--mute);max-width:44em}
 
 /* ───────── END ───────── */
 .end{padding:120px 0 0;text-align:center;overflow:hidden}
-.end h2{font-size:clamp(38px,6vw + 20px,128px);margin:0 auto 26px;max-width:11ch}
+.end h2{font-size:clamp(38px,6vw + 20px,128px);margin:0 auto 26px;max-width:15ch;text-wrap:balance}
 .end .lede{margin:0 auto 32px}
-.end .copybox{margin:0 auto}
+.destinations{display:flex;justify-content:center;gap:15px;flex-wrap:wrap}
 .crowd{display:flex;justify-content:center;align-items:flex-end;margin-top:clamp(40px,6vw,70px);gap:0;max-width:1300px;margin-inline:auto}
 .crowd img{flex:1 1 0;min-width:0;max-width:190px;margin:0 -1.2%;transition:transform .25s cubic-bezier(.2,.9,.2,1.4);transform-origin:bottom}
 .crowd img:hover{transform:translateY(-14px) rotate(-3deg)}
@@ -268,7 +300,7 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 @keyframes slide{to{transform:translateX(-50%)}}
 @keyframes jump{30%{transform:translateY(-5px)}60%{transform:none}}
 @keyframes pulse{50%{transform:scale(1.12) rotate(8deg)}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.panel{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.panel{opacity:1;transform:none}}
 
 /* ───────── RESPONSIVE ───────── */
 @media (max-width:980px){
@@ -287,16 +319,28 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
   body{font-size:16px}
   .wrap{padding:0 18px}
   section{padding:80px 0}
-  .panels{grid-template-columns:1fr}
+  .panels{grid-template-columns:1fr 1fr;gap:14px}
+  .panel .scene{aspect-ratio:3/4}
+  .panel .scene img{width:85%;bottom:-15%}
+  .panel .time,.panel .bubble code{display:none}
+  .panel p small{font-size:13px}
+  .panel .num{width:21px;height:21px;font-size:11px;left:6px;top:6px}
+  .panel .bubble{max-width:87%;font-size:clamp(14px,4vw,19px)}
+  .panel p{font-size:clamp(17px,5vw,23px)}
   .tab span:not(.av){display:none}.tab{padding:4px}.tab .av{width:46px;height:46px}
   .crowd img:nth-child(n+6){display:none}
   .copybox code{font-size:13px}
-  .stage{margin:12px auto 0}
+  .stage{margin:6px auto 0;width:95%}
+  .hero:has(.picker){padding-bottom:12px}
+  .hero-copy .copybox input{font-size:16px}
+  .step .copybox{flex-wrap:wrap}
+  .tab .av{width:clamp(36px,11vw,46px);height:clamp(36px,11vw,46px)}
+  .tabs{gap:6px}
 }
 </style>
 <!-- /clerk -->
 </head>
-<body>
+<body id="top">
 
 <!-- clerk:nav -->
 <nav id="nav"><div class="wrap">
@@ -317,23 +361,31 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 <!-- ───────── HERO ───────── -->
 <header class="hero"><div class="wrap">
   <div class="hero-copy">
-    <span class="sticker"><i class="dot"></i> <span id="live">A connector for Claude</span></span>
-    <h1><span class="l1">Don't rewatch it.</span>
-      <span class="l2">Read it.</span>
+    <h1 aria-label="Transcripts for Reels, Shorts, podcasts and X videos"><span class="l1">Transcripts for</span>
+      <span class="picker">
+        <span class="l2" id="source">Reels</span>
+        <span class="arrow" aria-hidden="true"></span>
+        <select aria-label="Choose a transcript example">
+          <option>Reels</option>
+          <option>Shorts</option>
+          <option>Podcasts</option>
+          <option>X videos</option>
+        </select>
+      </span>
     </h1>
-    <p class="sub">Copy the transcript of an <a href="/guides/instagram-reel-transcript"><b>Instagram Reel</b></a> or <a href="/guides/youtube-shorts-transcript"><b>YouTube video</b></a> from a link. Or add Clerk to Claude and ask about a Reel, Short or X video in your chat.</p>
-    <div class="copybox" data-nosnippet>
-      <code>https://clerk.discomp.cloud/mcp</code>
-      <button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy URL</button>
-    </div>
-    <div class="under"><span><b>25 free</b> a month</span><span>No card</span><span>Nothing to install</span></div>
+    <p class="sub">Copy the transcript to your clipboard or <a href="#connect"><b>use it in Claude</b></a>.</p>
+    <form class="copybox" method="post" action="/app/share" enctype="multipart/form-data" data-nosnippet>
+      <input aria-label="Video or podcast link" type="url" name="url" placeholder="Paste a public link" maxlength="4000" required autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn" type="submit">Get transcript</button>
+    </form>
+    <div class="under"><span><b>25 free transcripts</b> a month</span><span>Up to <b>10 minutes</b> each</span></div>
   </div>
 
 <!-- clerk:comic -->
-  <div class="stage" data-nosnippet aria-label="Before: Mo rewatches a reel six times and still misses what was said. With Clerk: the full transcript is in his chat.">
+  <div class="stage" data-nosnippet aria-label="Mo finds the answer in a sample transcript.">
     <figure class="frame before" aria-hidden="true">
       <span class="label">Before</span>
-      <div class="sticky">wait… what did she say at 0:14??</div>
+      <div class="sticky">how much pasta water?</div>
       <img src="peeps/mo-stuck.svg" alt="">
       <div class="replay"><svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg><b>×6</b><small>replays</small></div>
       <div class="scrub"><span class="pz"><i></i><i></i></span><span class="tr"><i></i></span><span>0:14 / 0:42</span></div>
@@ -342,12 +394,12 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
       <span class="label">With Clerk</span>
       <img src="peeps/mo-win.svg" alt="">
       <div class="paper">
-        <header><span>transcript.txt</span><b>✓ every word</b></header>
+        <header><span>transcript.txt</span><b>00:14</b></header>
         <div class="txt" id="typer">Save a cup of pasta water before you drain the pot.</div>
       </div>
     </figure>
     <div class="spin" aria-hidden="true">
-      <svg viewBox="0 0 100 100"><defs><path id="c" d="M50 50 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0"/></defs><circle cx="50" cy="50" r="49" fill="#FFE14A" stroke="#141414" stroke-width="2.5"/><text font-family="Geist Mono, monospace" font-size="9.4" font-weight="600" letter-spacing="1.3"><textPath href="#c">PASTE THE LINK · GET THE TEXT ·</textPath></text></svg>
+      <svg viewBox="0 0 100 100"><defs><path id="c" d="M50 50 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0"/></defs><circle cx="50" cy="50" r="49" fill="#FFE14A" stroke="#141414" stroke-width="2.5"/><text font-family="Geist Mono, monospace" font-size="9.4" font-weight="600" letter-spacing="1.3"><textPath href="#c">PASTE LINK · GET TRANSCRIPT · </textPath></text></svg>
       <b>~15s</b>
     </div>
   </div>
@@ -366,43 +418,43 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
   <div class="story-head">
     <div>
       <span class="eyebrow">How it works</span>
-      <h2>A 15-second story,<br>starring Mo.</h2>
+      <h2>From a Reel to<br>your clipboard</h2>
     </div>
-    <p class="lede">You know the loop: great reel, rewatch it four times, pause to type out what they said. Here's the version without the rewinding.</p>
+    <p class="lede">On Android, <a href="/app">add Clerk to your home screen</a>. On iPhone, <a href="/app/ios">use the Shortcut</a>.</p>
   </div>
   <div class="panels">
     <article class="panel">
       <div class="scene" style="--bg:var(--lilac)">
         <span class="num">1</span><span class="time">1:14 AM</span>
-        <div class="bubble">“wait… that's<br>a whole business”</div>
+        <div class="bubble">“how much<br>garlic?”</div>
         <img src="peeps/mo-scroll.svg" alt="Mo stares at his phone in awe.">
       </div>
-      <p>A reel drops a genius idea.<small>Too fast to remember. Too long to rewatch.</small></p>
+      <p>Find a public Reel.<small>Tap the share arrow.</small></p>
     </article>
     <article class="panel">
       <div class="scene" style="--bg:var(--sky)">
         <span class="num">2</span><span class="time">+2 s</span>
-        <div class="bubble">“break this down<br>for me 👇”<br><code>instagram.com/reel/…</code></div>
-        <img src="peeps/mo-paste.svg" alt="Mo, focused, pastes the link into Claude.">
+        <div class="bubble">“send to Clerk”<br><code>instagram.com/reel/…</code></div>
+        <img src="peeps/mo-paste.svg" alt="Mo, focused, shares the link with Clerk.">
       </div>
-      <p>Copy the link. Paste it in Claude.<small>Ask whatever you want about it.</small></p>
+      <p>Choose Clerk.<small>Or <a href="#top">paste the link here</a>.</small></p>
     </article>
     <article class="panel">
       <div class="scene" style="--bg:var(--mark)">
         <span class="num">3</span><span class="time">+5 s</span>
-        <div class="bubble think"><span class="dots"><i></i><i></i><i></i></span>&nbsp; Clerk is reading…</div>
+        <div class="bubble think"><span class="dots"><i></i><i></i><i></i></span>&nbsp; Transcribing…</div>
         <img src="peeps/mo-wait.svg" alt="Mo raises an eyebrow while Clerk works.">
       </div>
-      <p>Clerk grabs every word.<small>Captions if they exist, speech-to-text if they don't.</small></p>
+      <p>Get the transcript.<small>Clerk uses captions or transcribes the audio.</small></p>
     </article>
     <article class="panel">
       <div class="scene" style="--bg:var(--mint)">
         <span class="num">4</span><span class="time">+15 s</span>
-        <div class="bubble">“…it's all<br>here?? 🤯”</div>
+        <div class="bubble">“four cloves!”</div>
         <svg class="burst" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2l9 22 22-12-6 24 24 4-20 14 16 18-24-2 2 24-17-17-11 21-6-24-22 10 10-22-22-8 22-10-12-20 24 4z" fill="#FF4A1C" stroke="#141414" stroke-width="3" stroke-linejoin="round"/></svg>
-        <img src="peeps/mo-win.svg" alt="Mo grins: the full transcript is in his chat.">
+        <img src="peeps/mo-win.svg" alt="Mo finds the amount in the transcript.">
       </div>
-      <p>The full text, in your chat.<small>Summarize it, quote it, build on it.</small></p>
+      <p>Paste it anywhere.<small>Notes, a chat, your shopping list.</small></p>
     </article>
   </div>
 </div></section>
@@ -410,8 +462,8 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 <!-- ───────── USE CASES ───────── -->
 <section id="cases" class="cases"><div class="wrap">
   <span class="eyebrow" style="color:#bdb6a8">Use cases</span>
-  <h2>What will <span class="mark">you</span> paste?</h2>
-  <p class="lede">Everyone's feed is a pile of ideas trapped in video. Pick a person.</p>
+  <h2>A transcript in <span class="mark">Claude</span></h2>
+  <p class="lede">Pick a person to see what they ask Claude about their transcript.</p>
 
   <div class="tabs" role="tablist" id="tabs"></div>
 
@@ -436,13 +488,13 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 
 <!-- ───────── CONNECT ───────── -->
 <section id="connect"><div class="wrap" data-nosnippet>
-  <span class="eyebrow">Set up</span>
-  <h2>Connected in<br>under a minute.</h2>
-  <p class="lede">Connect Clerk once. Then paste a video link into your chat.</p>
+
+  <h2>Add Clerk to Claude</h2>
+  <p class="lede">Connect once, then ask for a transcript right in your chat.</p>
   <div class="steps">
     <div class="step">
       <h3>Copy the URL</h3>
-      <p>Use this link to connect Clerk to your AI assistant.</p>
+      <p>Copy Clerk’s connector link.</p>
       <div class="copybox" data-nosnippet><code>https://clerk.discomp.cloud/mcp</code><button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy</button></div>
     </div>
     <div class="step">
@@ -451,7 +503,7 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
     </div>
     <div class="step">
       <h3>Sign in, then paste links</h3>
-      <p>Press <span class="kbd">Connect</span>, sign in with Google, done. Now drop any video link into a chat and ask away.</p>
+      <p>Choose <span class="kbd">Connect</span> and sign in with Google. Paste a link in a chat and ask for the transcript.</p>
     </div>
   </div>
   <div class="more-ways"><a href="/developers">Use Codex or Claude Code →</a><a href="/app">Just want the transcript? Open Clerk →</a></div>
@@ -460,22 +512,22 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 <!-- ───────── PRICING ───────── -->
 <section id="pricing" class="pricing"><div class="wrap">
   <span class="eyebrow">Pricing</span>
-  <h2>Free. Or freer.</h2>
-  <p class="lede">Start free. When you want more, let us run it for you, or run it on your own machine for nothing.</p>
+  <h2>25 free transcripts a month</h2>
+
   <div class="plans">
     <div class="plan">
       <img class="peek" src="peeps/student.svg" alt="">
       <h3>Free</h3>
       <div class="price">$0<small>/ month</small></div>
-      <p class="for">For the curious. Try it on the reels in your saved folder.</p>
+      <p class="for">Try a Reel from your saved posts.</p>
       <ul><li>25 transcripts a month</li><li>Videos up to 10 minutes</li><li>Popular reels come back instantly</li><li>No card, ever</li></ul>
-      <a class="btn ghost" href="#connect">Start free</a>
+      <a class="btn ghost" href="#top">Get a transcript</a>
     </div>
     <div class="plan pro">
       <span class="tag">coming soon</span>
       <h3>Pro</h3>
       <div class="price">Soon</div>
-      <p class="for">For people who paste all day and don't want to think about hardware.</p>
+      <p class="for">For longer videos and more transcripts each month.</p>
       <ul><li>Far more transcripts</li><li>Longer videos</li><li>Runs on our servers, nothing to set up</li><li>Same one URL</li></ul>
       <a class="btn" aria-disabled="true">On the way</a>
     </div>
@@ -484,7 +536,7 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
       <img class="peek" src="peeps/host.svg" alt="">
       <h3>Your machine</h3>
       <div class="price">$0<small>forever</small></div>
-      <p class="for">Got a spare laptop or desktop? Soon you can connect it through discomp and Clerk runs on your own compute.</p>
+      <p class="for">Run Clerk on your own laptop or desktop through discomp.</p>
       <ul><li>No monthly limit</li><li>Runs in a sealed VM on your machine</li><li>Your machine only serves you</li><li>Same Google login</li></ul>
       <a class="btn" href="https://discomp.cloud/join/" rel="noopener">See discomp →</a>
     </div>
@@ -495,8 +547,8 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 <!-- ───────── FAQ ───────── -->
 <section class="faq"><div class="wrap">
   <div>
-    <span class="eyebrow">FAQ</span>
-    <h2>Fair<br>questions.</h2>
+
+    <h2>Questions?</h2>
   </div>
   <div>
     <details open><summary>Which links work?</summary><p>Public videos from Instagram, YouTube (Shorts and long videos), X, LinkedIn and Apple Podcasts. Also Vimeo, Reddit, Snapchat, Pinterest, Twitch, Dailymotion, SoundCloud, Loom, Rumble, Bilibili, TED, Streamable, Kick, Bluesky and Facebook (Facebook often asks for a login, so many of its videos fail). TikTok is not available yet: our server cannot reach it, and we are fixing that. Free covers videos up to 10 minutes, so most full podcast episodes need Pro. Private and friends-only posts don't work.</p></details>
@@ -512,9 +564,9 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 
 <!-- ───────── END ───────── -->
 <section class="end"><div class="wrap">
-  <h2>Stop rewatching. <span class="mark">Start pasting.</span></h2>
-  <p class="lede">Your feed is full of ideas. Clerk turns them into text your AI can work with.</p>
-  <div class="copybox" data-nosnippet><code>https://clerk.discomp.cloud/mcp</code><button class="btn" data-copy="https://clerk.discomp.cloud/mcp">Copy URL</button></div>
+  <h2>Take your transcript <span class="mark">anywhere.</span></h2>
+  <div class="destinations"><a class="btn" href="#top">Get transcript ↑</a><a class="btn ghost" href="#connect">Use in Claude</a></div>
+
   <div class="crowd" aria-hidden="true">
     <img src="peeps/gym.svg" alt=""><img src="peeps/creator.svg" alt=""><img src="peeps/cook.svg" alt=""><img src="peeps/mo-win.svg" alt=""><img src="peeps/dev.svg" alt=""><img src="peeps/student.svg" alt=""><img src="peeps/host.svg" alt="">
   </div>
@@ -523,21 +575,34 @@ footer .row a{text-decoration:none}footer .row a:hover{color:var(--paper)}
 <footer>
   <div class="big" aria-hidden="true">clerk</div>
   <div class="wrap row">
-    <span>Made for people with too many saved reels. Illustrations: Open Peeps by Pablo Stanley.</span>
+    <span>Illustrations by Pablo Stanley · Open Peeps</span><span id="live"></span>
     <span><a href="/app">Share app</a><a href="/developers/api">API docs</a><a href="https://clerk.discomp.cloud/guides/instagram-reel-transcript">Instagram transcripts</a><a href="https://clerk.discomp.cloud/guides/youtube-shorts-transcript">YouTube transcripts</a><a href="https://clerk.discomp.cloud/guides/x-video-transcript">X video transcripts</a><a href="https://clerk.discomp.cloud/guides/give-a-video-to-claude">Give a video to Claude</a><a href="https://clerk.discomp.cloud/privacy">Privacy</a><a href="https://clerk.discomp.cloud/terms">Terms</a><a href="https://clerk.discomp.cloud/status">Status</a></span>
   </div>
 </footer>
 <!-- /clerk -->
 
 <script>
-/* copy buttons */
-document.querySelectorAll("[data-copy]").forEach(el=>{
-  el.addEventListener("click",()=>{
-    navigator.clipboard?.writeText(el.dataset.copy).then(()=>{
-      if(el.tagName!=="BUTTON")return;
-      const t=el.textContent; el.textContent="Copied ✓"; el.classList.add("done");
-      setTimeout(()=>{el.textContent=t; el.classList.remove("done")},1800);
-    });
+/* Connector URL */
+document.querySelectorAll("[data-copy]").forEach(button => {
+  let reset;
+  button.addEventListener("click", async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy);
+      button.textContent = "Copied";
+      button.classList.add("done");
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(button.previousElementSibling);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent = "Select & copy";
+    }
+    reset = setTimeout(() => {
+      button.textContent = "Copy";
+      button.classList.remove("done");
+    }, 2000);
   });
 });
 
@@ -552,21 +617,34 @@ if(location.hostname==="clerk.discomp.cloud")fetch("/status").then(r=>r.json()).
 
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* hero transcript typer */
-const lines=[
-  "okay so here's the hook that changed everything for me.",
-  "line one: say the result first. not the story, the result.",
-  "line two: name the person it's for, out loud.",
-  "line three: promise one thing they can do tonight…"
-];
-const typer=document.getElementById("typer");
-(function loop(){
-  if(reduce){typer.textContent=lines.join(" ");return}
-  let i=0,full=lines.join(" ");
-  typer.textContent="";
-  const tick=()=>{ if(i<=full.length){typer.textContent=full.slice(0,i++);setTimeout(tick,28+Math.random()*40)} else setTimeout(loop,2600) };
-  tick();
-})();
+/* Each selection changes only the illustrated example. All links use the same form. */
+const examples = {
+  Reels: ["how much pasta water?", "Save a cup of pasta water before you drain the pot."],
+  Shorts: ["what size drill bit?", "Use a six millimeter drill bit for the wall plugs."],
+  Podcasts: ["where did they record?", "We recorded the first episode in a closet full of coats."],
+  "X videos": ["which station?", "Get off at Union Square and take the south exit."]
+};
+const picker = document.querySelector(".picker select");
+const typer = document.getElementById("typer");
+let typing;
+function preview() {
+  const [question, quote] = examples[picker.value];
+  document.getElementById("source").textContent = picker.value;
+  document.querySelector(".sticky").textContent = question;
+  clearInterval(typing);
+  if (reduce) {
+    typer.textContent = quote;
+    return;
+  }
+  let length = 0;
+  typer.textContent = "";
+  typing = setInterval(() => {
+    typer.textContent = quote.slice(0, ++length);
+    if (length >= quote.length) clearInterval(typing);
+  }, 26);
+}
+picker.addEventListener("change", preview);
+window.addEventListener("pageshow", preview);
 
 /* story panels reveal */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.25});
@@ -671,7 +749,7 @@ function show(i){
   const wait=reduce?0:1300;
   setTimeout(()=>{
     if(my!==run)return;
-    tool.classList.add("ok");tool.querySelector("span").innerHTML=`<b>Clerk</b> · read ${c.meta.split("· ")[1]} of video`;
+    tool.classList.add("ok");tool.querySelector("span").innerHTML=`<b>Clerk</b> · transcript ready`;
     parts.forEach((p,k)=>setTimeout(()=>{if(my===run)p.classList.add("on")},reduce?0:k*380));
     if(!userPicked&&!reduce) timer=setTimeout(()=>show((cur+1)%cases.length),parts.length*380+5200);
   },wait);

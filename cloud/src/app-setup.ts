@@ -46,7 +46,7 @@ Choose Clerk${arrow}</li>
   <path d="m68 76 6 6 10-12" stroke-width="4"/>
   <path fill="#fffdf8" d="m12 29 3 8 7 3-7 3-3 8-3-8-7-3 7-3Z" stroke-width="2"/>
 </svg>
-Paste the text</li>
+Paste anywhere</li>
 </ol>`;
 
 function icon(paths: string) {

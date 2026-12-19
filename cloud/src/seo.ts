@@ -168,7 +168,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "x-video-transcript",
     title: "Get the transcript of an X (Twitter) video in Claude",
-    h1: ["How to get the transcript", "of an X (Twitter) video"],
+    h1: ["X video", "Transcripts"],
     description:
       "Paste an X or Twitter video post link into Claude and get the full transcript in seconds with Clerk. Public posts only, 25 free a month.",
     answer:
@@ -183,7 +183,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "give-a-video-to-claude",
     title: "How to give a video link to Claude as context",
-    h1: ["How to give a", "video to Claude"],
+    h1: ["Transcripts", "in Claude"],
     description:
       "Claude can't play a video link on its own. Add Clerk and Claude gets the full transcript of reels, Shorts, YouTube, X and LinkedIn videos as context.",
     answer:

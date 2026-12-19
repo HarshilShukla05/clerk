@@ -58,18 +58,18 @@ All characters come from **Open Peeps** by Pablo Stanley (CC0: free for commerci
 
 ## Page sections
 
-1. **Hero:** "Don't rewatch it. Read it." It leads with the problem. On the right are two comic frames. **Before:** Mo is stuck, with a paused video bar at 0:14, a "×6 replays" badge and a sticky note: "wait… what did she say at 0:14??". **With Clerk:** Mo grins over a transcript card that types itself. A spinning "~10s" sticker sits on the corner. Copy box with the MCP URL.
-2. **Marquee:** the supported platforms.
-3. **"A 10-second story, starring Mo":** four comic panels that appear as you scroll.
-4. **"What will you paste?":** five people as tabs. Each person gets a **poster** (4:5): a two-line title ("Saw it. Cooked it.", "Saw it. Shipped it.", "Heard it. Aced it.", "Saw it. Posted it.", "Saw it. Lifted it."), the person, and props drawn as inline SVG in the same ink style: garlic, lemon and a steaming pot · a Short phone, a code diff and a PR badge · flashcards, an A+ stamp and a pencil · a ring light, a candle and a 3M likes bubble · a dumbbell, a 3-day plan and sweat drops. The props live in the `art` object in the page script on a 400×500 grid. A Claude chat mock plays each case and cycles on its own until someone clicks.
-5. **Setup:** 3 steps plus the Claude Code command.
-6. **Pricing, "Free. Or freer.":** Free (25 a month, up to 10 min) · Pro (coming soon) · Your machine (via discomp, early access).
-7. **FAQ**, then the closing line "Stop rewatching. Start pasting." with the whole cast and a big outline wordmark.
+1. **Hero** uses “Transcripts for Reels” and the two original Mo frames. Choosing Shorts, Podcasts or X videos changes the example in the comic. Any supported link works in the form. It posts to `/app/share` on the Worker.
+2. **Marquee** lists supported platforms.
+3. **From a Reel to your clipboard** uses four comic panels with links to Android and iPhone setup.
+4. **A transcript in Claude** shows five people as tabs. Each person gets a **poster** (4:5): a two-line title ("Saw it. Cooked it.", "Saw it. Shipped it.", "Heard it. Aced it.", "Saw it. Posted it.", "Saw it. Lifted it."), the person, and props drawn as inline SVG in the same ink style: garlic, lemon and a steaming pot · a Short phone, a code diff and a PR badge · flashcards, an A+ stamp and a pencil · a ring light, a candle and a 3M likes bubble · a dumbbell, a 3-day plan and sweat drops. The props live in the `art` object in the page script on a 400×500 grid. A Claude chat mock plays each case and cycles on its own until someone clicks.
+5. **Add Clerk to Claude** has the connector URL and links to the developer guides and the share app.
+6. **Pricing** shows Free (25 a month, up to 10 minutes), Pro and Your machine.
+7. **FAQ** leads to “Take your transcript anywhere.” The whole cast appears above the outline wordmark.
 
 Motion respects `prefers-reduced-motion`.
 
 **Responsive rules.** Sizes come from the container, not fixed pixels:
-- The hero text column, each comic panel, each poster and the hero frames are CSS containers (`container-type:inline-size`). Their type and spacing use `cqw` with `clamp()`. Example: the H1 is `clamp(30px,13.7cqw,100px)` of its own column, so it never gets wider than the column.
+- The hero text column, each comic panel, each poster and the hero frames are CSS containers (`container-type:inline-size`). Their type and spacing use `cqw` with `clamp()`. The homepage H1 is `clamp(30px,13.6cqw,100px)` of its own column, so it never gets wider than the column.
 - Grids use `minmax(0,1fr)`, so long content like the MCP URL can't push a card off screen.
 - The closing character row is a flex row that shrinks to fit.
 - `.wrap` grows to 1400px on big screens.
@@ -79,13 +79,13 @@ Checked with an overflow and overlap audit at 320, 375, 768, 844×390 (landscape
 
 ## Notes for putting it live
 
-- The page reads `/status` for the "nodes online" badge only when it is served from `clerk.discomp.cloud`.
+- The page reads `/status` for the footer status only when it is served from `clerk.discomp.cloud`.
 - The footer links go to `/privacy`, `/terms` and `/status` on the live site.
 - **Check these before launch:**
-  - The "Connect via discomp" button goes to `https://discomp.cloud`. That address is a guess.
-  - The "Your machine" plan is labelled early access, because discomp cannot run the Clerk node on users' machines yet.
+  - Verify the "See discomp" link to `https://discomp.cloud/join/`.
+  - Confirm availability before removing the “coming soon” label from Your machine.
   - Pro has no price.
-  - The FAQ says "around ten seconds", but `/status` showed about 16 s on average.
+  - Check the 10–20 second estimate against recent timings.
   - The demo chats and reel titles are made-up examples.
 
 ## Public guides and legal pages

@@ -27,7 +27,7 @@ import { sessionUserId } from "./session";
 const PAPER = "#F3EEE4";
 
 const MANIFEST = {
-  name: "Clerk: video to text",
+  name: "Clerk transcripts",
   short_name: "Clerk",
   description: "Share a reel or video link to Clerk. The transcript lands on your clipboard.",
   id: "/app",
@@ -149,9 +149,9 @@ async function appPage(signedIn: boolean, url: URL, external: boolean): Promise<
   const q = url.searchParams;
   const link = extractUrl(q.get("url")) ?? extractUrl(q.get("text")) ?? extractUrl(q.get("title"));
   const body = `<section class="phone">
-<h1>Video in. <span>Text out.</span></h1>
+<h1>Video <span>transcripts</span></h1>
 <div id="guide">
-<p class="intro" id="intro">Get a video transcript on your clipboard.</p>
+<p class="intro" id="intro">Share a link to copy the transcript.</p>
 ${STORY}
 <button class="btn action" type="button" id="install" hidden>${INSTALL_ICON}<span>Add to Home Screen</span></button>
 </div>

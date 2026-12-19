@@ -165,6 +165,16 @@ try {
   }));
   await page.goto(base + "/");
   const landingBrand = await brand();
+  const example = page.getByLabel("Choose a transcript example");
+  await example.selectOption("Podcasts");
+  assert.equal(await page.innerText("#source"), "Podcasts");
+  assert.match(await page.innerText(".sticky"), /record/);
+  await page.getByLabel("Video or podcast link").fill(reel);
+  await page.getByRole("button", { name: "Get transcript" }).click();
+  await status("Sign in first");
+  assert.equal(page.url(), base + "/app");
+  assert.equal(await page.inputValue("#link"), reel);
+  assert.equal(requests, 0);
   const openTool = async (slug, label, link) => {
     await page.goto(base + "/guides/" + slug);
     assert.deepEqual(await brand(), landingBrand);
@@ -317,6 +327,8 @@ try {
   assert(await page.locator(".hero-copy .sub:not([data-nosnippet])").isVisible());
   console.log("ok - public Clerk favicon, fallback and snippet exclusions");
   assert(await page.locator('#connect a[href="/app"]').isVisible());
+  await page.click("#connect [data-copy]");
+  assert.equal(await clipboard(), "https://clerk.discomp.cloud/mcp");
   await page.click('#connect a[href="/developers"]');
   assert.equal(await page.locator('link[rel="manifest"]').count(), 0);
   await page.locator(".snippet button").first().click();
@@ -333,7 +345,7 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.click('a[href="/account#keys"]');
   assert(await page.locator('input[name="name"]').isVisible());
-  console.log("ok - chat-first landing, developer guides, copied commands, direct key setup");
+  console.log("ok - transcript landing, developer guides, copied commands, direct key setup");
 
   const desktop = await context.newPage();
   await desktop.addInitScript(() => {

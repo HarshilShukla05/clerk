@@ -3,6 +3,7 @@ import type { User } from "./db";
 import type { Plan } from "./plans";
 import type { ApiKeyRow } from "./apikeys";
 import { MAX_KEYS } from "./apikeys";
+import { publicPage } from "./public-design";
 import { PLANS } from "./plans";
 
 export const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -118,7 +119,7 @@ export function legal(kind: "privacy" | "terms"): Response {
       description: desc,
       isPartOf: { "@id": "https://clerk.discomp.cloud/#website" },
     })}</script>`;
-  return page(title, `${nav(false)}${body}`, 200, undefined, "", head);
+  return publicPage(`<title>${esc(title)}</title>${head}`, `<article class="legal wrap">${body}</article>`, "none");
 }
 
 /** Shown once, right after a key is created. */

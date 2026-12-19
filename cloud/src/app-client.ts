@@ -35,7 +35,7 @@ const android = /Android/i.test(navigator.userAgent);
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 $("android").hidden = !android;
-$("iphone").hidden = android;
+$("iphone").hidden = !ios;
 if (ios) {
   $("intro").textContent = "Sharing Reels requires the iPhone Shortcut.";
 }
@@ -259,7 +259,7 @@ if (navigator.clipboard?.readText) {
       const text = (await navigator.clipboard.readText()).trim();
       if (!text) return status("Copy a video link first.", "err");
       input.value = text.replace(/\s+/g, " ");
-      status(signin.hidden ? "Check the link, then tap Get text." : "Sign in first, then tap Get text.");
+      status(signin.hidden ? "Check the link, then tap Get transcript." : "Sign in first, then tap Get transcript.");
     } catch {
       input.focus();
       status("Touch and hold the link field, then choose Paste.", "err");
@@ -283,7 +283,7 @@ if (shareLaunch) {
   } else if (!input.value) {
     status("No link came through. In Instagram, choose Share to… or Copy link.", "err");
   } else if (form.hasAttribute("data-review")) {
-    status(signin.hidden ? "Check this link, then tap Get text." : "Sign in first, then tap Get text.");
+    status(signin.hidden ? "Check this link, then tap Get transcript." : "Sign in first, then tap Get transcript.");
   } else run();
 } else if (reopen) {
   const item = recent()[0];
@@ -294,7 +294,7 @@ if (shareLaunch) {
     sessionStorage.removeItem(draft);
     if (saved?.value && Date.now() - saved.at < 600000) {
       input.value = saved.value;
-      status("Link ready. Tap Get text.");
+      status("Link ready. Select Get transcript to start.");
     }
   } catch {}
 }

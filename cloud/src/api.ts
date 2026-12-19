@@ -71,7 +71,7 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
     return fail(
       "NOT_SIGNED_IN",
       req.headers.get("X-Clerk-App") === "1"
-        ? "Sign in to Clerk first, then tap Get text."
+        ? "Sign in to Clerk first, then tap Get transcript."
         : "Missing or wrong API key. Create one at clerk.discomp.cloud/account.",
     );
 

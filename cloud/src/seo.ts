@@ -112,20 +112,20 @@ const COPY = "Clerk copies the transcript to your clipboard. If your browser blo
 export const GUIDES: Guide[] = [
   {
     slug: "instagram-reel-transcript",
-    updated: "2026-12-16",
-    title: "Instagram Transcript: Convert Reels to Text",
-    h1: ["Instagram Reel", "Transcript"],
+    updated: "2026-12-21",
+    title: "Instagram Reel Transcript Generator",
+    h1: ["Instagram Reel", "Transcript Generator"],
     description:
       "Paste a public Instagram Reel link and copy the transcript as plain text. No video download needed. Get 25 free transcripts a month with Google sign-in.",
     answer:
-      "Paste a public Instagram Reel or video link to get a transcript. Copy it into your notes, a document or a chat.",
+      "Paste a public Instagram Reel or video link to turn speech into text. Copy the transcript into your notes or a chat.",
     tool: {
       label: "Instagram Reel link",
       placeholder: "https://www.instagram.com/reel/…",
-      heading: "How to copy an Instagram Reel transcript on iPhone or Android",
+      heading: "How to copy an Instagram Reel transcript from a link",
     },
     steps: [
-      "Open the Reel in Instagram. Tap <b>Share</b>, then <b>Copy link</b>.",
+      "Open the Reel. On iPhone or Android, tap <b>Share</b>, then <b>Copy link</b>. On a computer, copy the link from your browser’s address bar.",
       SUBMIT,
       COPY,
     ],
@@ -135,7 +135,7 @@ export const GUIDES: Guide[] = [
       ["How do I copy the text again?", 'Open <a href="/app">Clerk</a> in the same browser on the same device. If the Reel is in <b>Recent transcripts</b>, tap <b>Copy</b> next to it. You can skip submitting the link again.'],
       ["How can I save the transcript as a text file?", "Select <b>Copy</b> in Clerk. Paste the result into a plain-text editor and save it as a <code>.txt</code> file. You can also paste it directly into your notes."],
       ["Can I get an Instagram video transcript without subtitles?", "Yes. Clerk uses subtitles when available. If they’re missing, Clerk transcribes the audio. You need a public video with audible speech."],
-      ["Can I transcribe a private Reel?", "No. Clerk needs a public link. If Instagram requires a login to play the Reel, Clerk may be unable to read it."],
+      ["Do I need an Instagram account?", "Sign in to Clerk with Google. You don’t need to connect an Instagram account. Clerk can’t transcribe private Reels and may be unable to read a link that requires an Instagram login."],
       ["Will I get the text shown on screen?", "Clerk returns speech or subtitles. It does not read words printed on the video. A music-only Reel may have no words to transcribe."],
       ["Do I need Claude?", 'No. Use Clerk in your browser or <a href="/#connect">connect Clerk to Claude</a> to ask questions about a Reel in chat.'],
     ],

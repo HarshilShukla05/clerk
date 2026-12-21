@@ -66,8 +66,22 @@ describe("search and AI-answer files", () => {
     expect(faq.mainEntity).toHaveLength([...html.matchAll(/<details[^>]*><summary>/g)].length);
     expect(html).toContain("<!--JSONLD-->");
   });
+  it("explains how to copy a Reel link and which account Clerk needs", async () => {
+    const path = "/guides/instagram-reel-transcript";
+    const body = await seoPage(path).text();
+    const steps = body.match(/<ol class="steps">([\s\S]*?)<\/ol>/)[1].replace(/<[^>]+>/g, "");
+    expect(steps).toContain("Copy link");
+    expect(steps).toContain("address bar");
+    const graph = JSON.parse(body.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])["@graph"];
+    const faq = graph.find(n => n["@type"] === "FAQPage");
+    const signIn = faq.mainEntity.find(q => q.name === "Do I need an Instagram account?");
+    expect(signIn.acceptedAnswer.text).toContain("Google");
+    expect(signIn.acceptedAnswer.text).toContain("private");
+    const listing = await seoPage("/llms.txt").text();
+    expect(listing).toContain(`[Instagram Reel Transcript Generator](https://clerk.discomp.cloud${path})`);
+  });
   it.each([
-    ["instagram-reel-transcript", "Instagram Transcript: Convert Reels to Text", "Instagram Reel link"],
+    ["instagram-reel-transcript", "Instagram Reel Transcript Generator", "Instagram Reel link"],
     ["youtube-shorts-transcript", "YouTube Transcript Generator for Videos and Shorts", "YouTube video or Shorts link"],
   ])("links to %s and keeps the public page and its metadata in sync", async (slug, title, label) => {
     const path = `/guides/${slug}`;

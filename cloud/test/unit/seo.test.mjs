@@ -12,7 +12,7 @@ describe("search and AI-answer files", () => {
   it("robots.txt keeps app paths out and points to the sitemap", async () => {
     const t = await seoPage("/robots.txt").text();
     expect(t).toContain("Sitemap: https://clerk.discomp.cloud/sitemap.xml");
-    for (const p of ["/app", "/account", "/admin", "/mcp", "/api/"]) expect(t).toContain(`Disallow: ${p}`);
+    for (const p of ["/app", "/account", "/own", "/admin", "/mcp", "/api/"]) expect(t).toContain(`Disallow: ${p}`);
     expect(t).not.toContain("ai-train");
   });
   it("shares a public favicon and site name without opening any app path", async () => {
@@ -65,6 +65,19 @@ describe("search and AI-answer files", () => {
     const faq = homeGraph().find((n) => n["@type"] === "FAQPage");
     expect(faq.mainEntity).toHaveLength([...html.matchAll(/<details[^>]*><summary>/g)].length);
     expect(html).toContain("<!--JSONLD-->");
+  });
+  it("offers Linux setup and explains the shared fallback without indexing the account flow", async () => {
+    const plan = html.split('<div class="plan byo">')[1].split("</a>")[0];
+    expect(plan).toContain('href="/own"');
+    expect(plan).not.toContain("coming soon");
+    const faq = homeGraph().find(n => n["@type"] === "FAQPage");
+    const answer = faq.mainEntity.find(q => q.name.includes("own computer")).acceptedAnswer.text;
+    for (const text of [answer, await seoPage("/llms.txt").text()]) {
+      for (const detail of ["Linux", "Allow internet jobs", "CPU", "Discomp API key", "video length limit", "monthly limit"]) expect(text).toContain(detail);
+    }
+    const sitemap = await seoPage("/sitemap.xml").text();
+    expect(sitemap).not.toContain("/own");
+    expect(sitemap).toContain("https://clerk.discomp.cloud/</loc><lastmod>2026-12-21</lastmod>");
   });
   it("explains how to copy a Reel link and which account Clerk needs", async () => {
     const path = "/guides/instagram-reel-transcript";

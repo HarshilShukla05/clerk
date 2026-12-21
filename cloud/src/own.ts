@@ -15,12 +15,12 @@ export async function ownPage(env: Env, request: Request) {
       "Run Clerk on your computer",
       `<a href="/account">Your account</a><h1>Run Clerk on your computer</h1>${content}`,
       status,
-      { "Cache-Control": "private, no-store" },
+      { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
     );
   if (!configured(env)) return render("<p>Private Fleet is not available yet.</p>", 503);
   const uid = await sessionUserId(env, request);
   const user = uid && (await getUser(env, uid));
-  if (!user) return new Response(null, { status: 302, headers: { Location: "/login?next=own" } });
+  if (!user) return new Response(null, { status: 302, headers: { Location: "/login?next=own", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
   if (!enabled(env, user)) return render("<p>Private Fleet is not available yet.</p>", 503);
   const disconnect =
     '<form method="post" action="/own"><button class="btn ghost" name="action" value="disconnect">Disconnect and delete private transcripts</button></form>';
@@ -36,7 +36,7 @@ export async function ownPage(env: Env, request: Request) {
       return new Response(null, { status: 303, headers: { Location: "/own" } });
     }
     const link = await linkFor(env, user);
-    const intro = `<p>Signed in as ${esc(user.email)}. Jobs on your computer have no monthly limit. Private transcripts stay in your account.</p>
+    const intro = `<p>Signed in as ${esc(user.email)}. Jobs on your computer have no monthly limit. Your plan’s video length limit still applies. Private transcripts stay in your account.</p>
       <p>If no machine can run a new job, Clerk uses its shared service. That counts against your monthly limit.</p>`;
     if (!link)
       return render(
@@ -44,11 +44,11 @@ export async function ownPage(env: Env, request: Request) {
           `<div class="card"><h2>Connect Discomp</h2>
       <ol>
       <li>Open <a href="${esc(join)}" target="_blank" rel="noreferrer">discomp.cloud/join</a> and sign in with Google, <b>with this same Google account</b>.</li>
-      <li>Accept the Private Fleet agreement and connect the computer you want Clerk to use. It must be a Linux computer for now.</li>
+      <li>Accept the Private Fleet agreement and connect the computer you want Clerk to use. Use a Linux computer. Discomp jobs use its CPU. Macs and GPUs are not supported yet.</li>
       <li>On <a href="${esc(machinesPage)}" target="_blank" rel="noreferrer">discomp.cloud/machines</a>, press <b>Allow internet jobs</b> for that computer. Clerk needs it to download the video.</li>
       <li>Under <b>API keys</b>, create a key just for Clerk. It is shown once. Come back here and paste it below.</li>
       </ol>
-      <p class="mute">Videos download through your own internet connection. The key gives access to your fleet and its job results. Clerk stores it encrypted and only runs transcript jobs with it. You can revoke it in Discomp at any time.</p>
+      <p class="mute">Videos download through your own internet connection. The key grants general Discomp consumer access, including permission to run jobs on your fleet and read job results. Clerk stores it encrypted and only runs transcript jobs with it. You can revoke it in Discomp at any time.</p>
       <form method="post" action="/own"><label>Discomp API key <input name="key" type="password" autocomplete="off" required maxlength="51"></label>
       <p><button class="btn" name="action" value="connect">Allow Clerk to run jobs on your machines</button></p></form></div>`,
       );

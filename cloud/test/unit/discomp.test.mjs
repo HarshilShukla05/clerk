@@ -211,6 +211,25 @@ it("charges the shared plan once for offline fallback and stores no private job"
   expect(db.prepare("SELECT * FROM private_jobs").get()).toBeUndefined();
 });
 
+it("requires login and offers setup to both accounts without a pilot list", async () => {
+  const { env, api } = fixture();
+  const get = (cookie = "") => ownPage(env, new Request(env.PUBLIC_URL + "/own", { headers: { cookie } }));
+  const guest = await get();
+  expect(guest.status).toBe(302);
+  expect(guest.headers.get("location")).toBe("/login?next=own");
+  for (const id of ["a", "b"]) {
+    const page = await get((await sessionCookie(env, id)).split(";")[0]);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("x-robots-tag")).toBe("noindex");
+    expect(page.headers.get("cache-control")).toContain("no-store");
+    const html = await page.text();
+    expect(html).toContain("general Discomp consumer access");
+    expect(html).toContain("Allow internet jobs");
+    expect(html).toContain('type="password"');
+  }
+  expect(api).not.toHaveBeenCalled();
+});
+
 it("limits the plan to pilot users while DISCOMP_PILOT_USERS is set", async () => {
   const { env, requests } = fixture();
   await connect(env, user, token);

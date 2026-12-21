@@ -1,10 +1,12 @@
+import { ownPage } from "./own";
+import { enabled } from "./discomp";
 import OAuthProvider, { AuthorizationError, CimdFetchError } from "@cloudflare/workers-oauth-provider";
 import { accountSummary, getUser, upsertGoogleUser } from "./db";
 import type { Env, UserProps } from "./env";
 import { exchangeGoogleCode, googleAuthorizeUrl, newVerifier } from "./google";
 import { handleMcp } from "./mcp";
 import { accountPage, consentPage, legal, message, newKeyPage, page, esc } from "./pages";
-import { clearSessionCookie, readCookie, sessionCookie, sessionUserId, sign, verify } from "./session";
+import { clearSessionCookie, readCookie, sameOrigin, sessionCookie, sessionUserId, sign, verify } from "./session";
 import { billingCheckout, billingWebhook, billingReady } from "./billing";
 import { adminDashboard } from "./admin";
 import { cleanup, guard, recordEvent } from "./guard";
@@ -119,11 +121,15 @@ const defaultHandler = {
         }
 
         // ---- Website sign-in ----
+        case "GET /own":
+        case "POST /own":
+          return ownPage(env, req);
         case "GET /login": {
           const verifier = newVerifier();
           const state = crypto.randomUUID();
           const exp = Math.floor(Date.now() / 1000) + 600;
-          const next = url.searchParams.get("next") === "app" ? "app" : "account";
+          const nx = url.searchParams.get("next");
+          const next = nx === "app" || nx === "own" ? nx : "account";
           const cookie = await sign(env, `${state}|${verifier}|${exp}|${next}`);
           return new Response(null, {
             status: 302,
@@ -145,7 +151,7 @@ const defaultHandler = {
           const g = await exchangeGoogleCode(env, code, B + WEB_CALLBACK, verifier);
           const user = await upsertGoogleUser(env, g);
           ctx.waitUntil(recordEvent(env, user.isNew ? "signup" : "signin", user.id, "website"));
-          const h = new Headers({ Location: next === "app" ? "/app" : "/account" });
+          const h = new Headers({ Location: next === "app" ? "/app" : next === "own" ? "/own" : "/account" });
           h.append("Set-Cookie", await sessionCookie(env, user.id));
           h.append("Set-Cookie", `${LOGIN_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
           return new Response(null, { status: 302, headers: h });
@@ -158,7 +164,7 @@ const defaultHandler = {
           if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
           const a = await accountSummary(env, user);
           const flash = url.searchParams.get("upgraded") ? "Thanks! Your plan updates as soon as the payment is confirmed." : undefined;
-          return accountPage(user, a.plan, a.used, { billingReady: billingReady(env), flash, keys: await listKeys(env, user.id) });
+          return accountPage(user, a.plan, a.used, { billingReady: billingReady(env), own: enabled(env, user), flash, keys: await listKeys(env, user.id) });
         }
         case "POST /account/keys": {
           const uid = await sessionUserId(env, req);
@@ -228,16 +234,6 @@ const defaultHandler = {
     }
   },
 };
-
-/**
- * True for a form post from Clerk's own pages. Browsers send Sec-Fetch-Site; the Origin header
- * is "null" on our pages because they use Referrer-Policy: no-referrer, so it is only a fallback.
- */
-function sameOrigin(req: Request, base: string): boolean {
-  const site = req.headers.get("Sec-Fetch-Site");
-  if (site) return site === "same-origin";
-  return req.headers.get("Origin") === new URL(base).origin;
-}
 
 function nodeAuthorized(req: Request, env: Env): boolean {
   const got = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");

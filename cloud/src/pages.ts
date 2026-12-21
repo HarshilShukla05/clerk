@@ -51,7 +51,7 @@ ${d.redirectIsLoopback ? "<p><b>This sends access to an app on your computer.</b
   );
 }
 
-export function accountPage(user: User, plan: Plan, used: number, opts: { billingReady: boolean; flash?: string; keys?: ApiKeyRow[] }): Response {
+export function accountPage(user: User, plan: Plan, used: number, opts: { own?: boolean; billingReady: boolean; flash?: string; keys?: ApiKeyRow[] }): Response {
   const day = (t: number | null) => (t ? new Date(t * 1000).toISOString().slice(0, 10) : "never");
   const keys = opts.keys ?? [];
   const keyRows = keys
@@ -82,6 +82,7 @@ ${upgrade}
 <h2>Use Clerk</h2>
 <p>Connect <a href="/#connect">Claude</a> or <a href="/developers">Codex</a> to use video links in your chats.</p>
 <p><a href="/app">Get the transcript directly</a> or set up the <a href="/app/ios">iPhone Shortcut</a>.</p>
+${opts.own ? '<p><a class="btn ghost" href="/own">Run Clerk on your own computer, no monthly limit</a></p>' : ""}
 ${keysHtml}
 <form method="post" action="/logout"><button class="btn ghost">Sign out</button></form>`,
   );
@@ -98,7 +99,7 @@ export function legal(kind: "privacy" | "terms"): Response {
   const body =
     kind === "privacy"
       ? `<h1>Privacy</h1><p>We store your Google account id, email, name and picture to run your account, and a log of the links you send (for limits, debugging and abuse prevention) for 30 days.</p>
-<p>Transcripts of public videos are cached and may be served to other users who send the same link. We do not sell data. Payments are handled by our payment provider. To delete your account, email us from your Google address.</p>`
+<p>Private Fleet results are cached only for your account. Disconnecting removes your encrypted Discomp key and private cache. Shared transcripts of public videos are cached and may be served to other users who send the same link. We do not sell data. Payments are handled by our payment provider. To delete your account, email us from your Google address.</p>`
       : `<h1>Terms</h1><p>Use Clerk only for content you have the right to access and process. You are responsible for how you use transcripts. The service is provided as is, without warranty. We may limit or end access for abuse.</p>`;
   const title = kind === "privacy" ? "Privacy policy | Clerk" : "Terms of use | Clerk";
   const desc =

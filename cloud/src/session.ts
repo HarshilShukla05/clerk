@@ -51,3 +51,13 @@ export async function sessionUserId(env: Env, req: Request): Promise<string | nu
   const [userId, exp] = v.split("|");
   return Number(exp) * 1000 > Date.now() ? userId : null;
 }
+
+/**
+ * True for a form post from Clerk's own pages. Browsers send Sec-Fetch-Site; the Origin header is
+ * "null" on our pages (Referrer-Policy: no-referrer), so it is only a fallback.
+ */
+export function sameOrigin(req: Request, base: string): boolean {
+  const site = req.headers.get("Sec-Fetch-Site");
+  if (site) return site === "same-origin";
+  return req.headers.get("Origin") === new URL(base).origin;
+}

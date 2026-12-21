@@ -27,6 +27,10 @@ export interface Env {
   OAUTH_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  DISCOMP_IMAGE?: string;
+  DISCOMP_KEY_SECRET?: string;
+  /** Comma-separated user IDs. When set, only these users see "Your machine". Delete it to open the plan to everyone. */
+  DISCOMP_PILOT_USERS?: string;
   SESSION_SECRET: string;
   NODE_TOKEN: string;
   DODO_ENV?: string;

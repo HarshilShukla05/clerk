@@ -141,7 +141,8 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
         const text = await formatBatch(env, r.batch, r.items, { maxChars: 1_000_000 });
         return new Response(text, { headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" } });
       }
-      return Response.json({ ok: true, ...(await batchJson(env, r.batch, r.items)) }, { headers: noStore });
+      const num = (k: string) => (url.searchParams.has(k) ? Number(url.searchParams.get(k)) : undefined);
+      return Response.json({ ok: true, ...(await batchJson(env, r.batch, r.items, { start: num("start"), limit: num("limit") })) }, { headers: noStore });
     } catch (err) {
       const e = err instanceof ClerkError ? err : new ClerkError("INTERNAL", "Something went wrong. Try again.");
       return fail(e.code, e.code === "INTERNAL" ? "Something went wrong. Try again." : e.message);

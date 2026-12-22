@@ -487,8 +487,10 @@ export async function formatBatch(
   return out.join("\n");
 }
 
-/** JSON for the REST API. */
-export async function batchJson(env: Env, b: BatchRow, items: ItemRow[]) {
+/** JSON for the REST API. Every item's status; texts only for `limit` items from `start` (CPU and size). */
+export async function batchJson(env: Env, b: BatchRow, items: ItemRow[], page: { start?: number; limit?: number } = {}) {
+  const start = Math.max(0, Math.floor(page.start ?? 0));
+  const end = start + Math.max(1, Math.min(50, Math.floor(page.limit ?? 20)));
   return {
     id: b.id,
     kind: b.kind,
@@ -499,9 +501,10 @@ export async function batchJson(env: Env, b: BatchRow, items: ItemRow[]) {
     error: b.status === "failed" ? { code: b.error_code, message: b.error } : undefined,
     note: b.note ?? undefined,
     created_at: new Date(b.created_at * 1000).toISOString(),
+    next_start: items.some((it) => it.idx >= end) ? end : null,
     items: await Promise.all(
       items.map(async (it) => {
-        const t = await itemTranscript(env, it);
+        const t = it.idx >= start && it.idx < end ? await itemTranscript(env, it) : null;
         return {
           index: it.idx,
           url: it.url,

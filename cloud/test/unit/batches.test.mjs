@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import {
+  batchJson,
   cleanupBatches,
   createBatch,
   formatBatch,
@@ -307,6 +308,11 @@ it("formats newest first in pages, with failures and the continue hint", async (
   const page2 = await formatBatch(env, r.batch, r.items, { start: 1, maxChars: 12000 });
   expect(page2).not.toContain("## 1.");
   expect(page2).toContain("Short text.");
+
+  const json = await batchJson(env, r.batch, r.items, { start: 1, limit: 1 });
+  expect(json.items.map((i) => [i.index, i.status, !!i.text])).toEqual([[0, "done", false], [1, "done", true], [2, "failed", false]]);
+  expect(json.next_start).toBe(2);
+  expect((await batchJson(env, r.batch, r.items)).next_start).toBeNull();
 
   await expect(readBatch(env, "u2", b.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(readBatch(env, "u1", "not-an-id")).rejects.toMatchObject({ code: "NOT_FOUND" });

@@ -1,4 +1,5 @@
 import { userForKey } from "./apikeys";
+import { batchJson, createBatch, formatBatch, readBatch } from "./batches";
 import { ClerkError } from "./canonical";
 import { accountSummary, getUser } from "./db";
 import type { Env } from "./env";
@@ -107,6 +108,41 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
         },
         { headers: noStore },
       );
+    } catch (err) {
+      const e = err instanceof ClerkError ? err : new ClerkError("INTERNAL", "Something went wrong. Try again.");
+      return fail(e.code, e.code === "INTERNAL" ? "Something went wrong. Try again." : e.message);
+    }
+  }
+  if (path === "/api/batches" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      const urls = Array.isArray(body.urls) ? body.urls.filter((u): u is string => typeof u === "string") : undefined;
+      const b = await createBatch(env, userId, {
+        url: urls?.length ? undefined : (extractUrl(body.url) ?? undefined),
+        urls,
+        days: typeof body.days === "number" ? body.days : undefined,
+        maxVideos: typeof body.max_videos === "number" ? body.max_videos : undefined,
+        lang: typeof body.lang === "string" ? body.lang : undefined,
+      });
+      const r = await readBatch(env, userId, b.id);
+      return Response.json({ ok: true, ...(await batchJson(env, r.batch, r.items)) }, { status: 202, headers: noStore });
+    } catch (err) {
+      const e = err instanceof ClerkError ? err : new ClerkError("INTERNAL", "Something went wrong. Try again.");
+      if (e.code === "INTERNAL") console.error("batch create", err);
+      return fail(e.code, e.code === "INTERNAL" ? "Something went wrong. Try again." : e.message);
+    }
+  }
+
+  const bm = path.match(/^\/api\/batches\/([0-9a-f-]{36})$/i);
+  if (bm && req.method === "GET") {
+    try {
+      const r = await readBatch(env, userId, bm[1]);
+      if (asText) {
+        const text = await formatBatch(env, r.batch, r.items, { maxChars: 1_000_000 });
+        return new Response(text, { headers: { ...noStore, "Content-Type": "text/plain; charset=utf-8" } });
+      }
+      const num = (k: string) => (url.searchParams.has(k) ? Number(url.searchParams.get(k)) : undefined);
+      return Response.json({ ok: true, ...(await batchJson(env, r.batch, r.items, { start: num("start"), limit: num("limit") })) }, { headers: noStore });
     } catch (err) {
       const e = err instanceof ClerkError ? err : new ClerkError("INTERNAL", "Something went wrong. Try again.");
       return fail(e.code, e.code === "INTERNAL" ? "Something went wrong. Try again." : e.message);

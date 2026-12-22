@@ -24,9 +24,30 @@ export interface Transcript extends VideoMeta {
   fetchedAt: string;
 }
 
-/** What a fetch node returns for a job. */
+/** One video in a profile listing (fetch node "list" job). */
+export interface ListEntry {
+  url: string;
+  id: string;
+  title?: string;
+  /** Unix seconds. */
+  timestamp?: number;
+  /** Seconds. */
+  duration?: number;
+}
+
+export interface ListResult {
+  title?: string;
+  uploader?: string;
+  /** Inside the window, newest first. */
+  entries: ListEntry[];
+  undated: number;
+  warnings: string[];
+}
+
+/** What a fetch node returns for a job. A "list" job returns only `list`. */
 export interface NodeResult {
   meta: VideoMeta;
+  list?: ListResult;
   captions?: { lang: string; auto: boolean; segments: Segment[] };
   audio?: { parts: { idx: number; offset: number; duration: number }[] };
   /** Speech-to-text already done on the node's own GPU. */
@@ -35,6 +56,9 @@ export interface NodeResult {
 
 export interface FetchJob {
   id: string;
+  /** "list": list a profile's videos. Only nodes that announce the "list" feature get these. */
+  kind?: "video" | "list";
+  list?: { urls: string[]; since: number; limit: number };
   url: string;
   lang?: string;
   mode: "auto" | "captions" | "whisper";

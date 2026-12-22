@@ -18,12 +18,15 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { isIP } from "node:net";
 import { config } from "./config.js";
+import { listProfile } from "./listing.js";
 import { LocalStt } from "./localstt.js";
 import { run } from "./run.js";
 import { parseSubtitles } from "./vtt.js";
 import { downloadAudio, downloadSubtitle, fetchInfo, pickSubtitle, proxyFor, toMeta, type RawInfo } from "./ytdlp.js";
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
+/** Job kinds beyond single videos that this node runs. The dispatcher sends a kind only to nodes that list it. */
+const FEATURES = ["list"];
 const CLERK_URL = (process.env.CLERK_URL || "").replace(/\/$/, "");
 const TOKEN = process.env.NODE_TOKEN || "";
 const NODE_ID = (process.env.NODE_ID || hostname()).replace(/[^\w.-]/g, "").slice(0, 64);
@@ -36,6 +39,9 @@ const localStt = process.env.LOCAL_STT === "1" ? new LocalStt(undefined, undefin
 
 interface Job {
   id: string;
+  /** "list": list a profile's videos (list.urls) instead of fetching one video. */
+  kind?: "video" | "list";
+  list?: { urls: string[]; since: number; limit: number };
   url: string;
   lang?: string;
   mode: "auto" | "captions" | "whisper";
@@ -142,7 +148,7 @@ function connect() {
     log("connected");
     backoff = 1000;
     lastPong = Date.now();
-    sock.send(JSON.stringify({ t: "hello", version: VERSION, capacity: CAPACITY }));
+    sock.send(JSON.stringify({ t: "hello", version: VERSION, capacity: CAPACITY, features: FEATURES }));
     while (outbox.length) sock.send(outbox.shift()!);
     ping = setInterval(() => {
       if (Date.now() - lastPong > PONG_TIMEOUT_MS) {
@@ -229,11 +235,44 @@ async function audioDuration(path: string): Promise<number> {
   }
 }
 
+/** List a profile: no download, only yt-dlp's listing and (for undated tabs) per-video info. */
+async function handleList(job: Job) {
+  const t0 = Date.now();
+  const progress = () => send({ t: "progress", id: job.id, msg: "listing" });
+  const heartbeat = setInterval(progress, 30_000);
+  try {
+    const l = job.list;
+    if (!l || !Array.isArray(l.urls) || !l.urls.length || l.urls.length > 4) throw new JobError("BAD_URL", "Invalid listing job.");
+    const limit = Math.max(1, Math.min(100, Math.floor(Number(l.limit) || 20)));
+    const since = Math.max(0, Math.floor(Number(l.since) || 0));
+    for (const u of l.urls) await checkUrl(u);
+    let result;
+    try {
+      result = await listProfile(l.urls, since, limit, undefined, progress);
+    } catch (e) {
+      throw classify(e);
+    }
+    send({ t: "done", id: job.id, result: { list: result } });
+    log(`job ${job.id} list ${result.entries.length} entries (${result.undated} undated) ${Date.now() - t0} ms ${l.urls.join(" ")}`);
+  } catch (e) {
+    const je = classify(e);
+    log(`job ${job.id} list failed ${je.code}: ${je.message}`);
+    send({ t: "fail", id: job.id, code: je.code, message: scrub(je.message), retry: je.retry });
+  } finally {
+    clearInterval(heartbeat);
+    active--;
+  }
+}
+
 async function handle(job: Job) {
   // The dispatcher sends no more than CAPACITY jobs; refuse extra ones in case it does.
   if (active >= CAPACITY) {
     send({ t: "fail", id: job.id, code: "BUSY", message: "This node is full.", retry: true });
     return;
+  }
+  if (job.kind === "list") {
+    active++;
+    return handleList(job);
   }
   active++;
   const t0 = Date.now();

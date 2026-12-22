@@ -84,6 +84,8 @@ npx wrangler dev -c wrangler.test.jsonc &            # first: cp .dev.vars.test 
 npm test                                             # unit tests
 URLS="https://streamable.com/moo=>whisper" MERGE_URL="https://streamable.com/moo?m=1" npm run test:e2e
 node test/blackhole-node.mjs &                       # a node that drops jobs: proves failover
+# Profile and multi-link batches (docs/profile-transcripts.md), with a fake node as the only node:
+node test/fake-list-node.mjs & PROFILE=1 npm run test:e2e
 ```
 
 ### Share app regression checks

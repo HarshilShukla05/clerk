@@ -103,6 +103,42 @@ if (process.env.PAR_URLS) {
   assert(rs.every((x) => !x.isError), `${urls.length} different videos at once all succeed`);
 }
 
+if (process.env.PROFILE) {
+  // Needs test/fake-list-node.mjs as the only node (fixed channel, captions after DELAY_MS).
+  assert(["transcribe_profile", "transcribe_videos", "get_batch_transcripts"].every((t) => tools.includes(t)), "batch tools listed");
+  r = await call("transcribe_profile", { url: "https://www.instagram.com/edward.builds?evlk=MW9jdzdodTF6YmU4aw%3D%3D" });
+  assert(r.isError && r.text.includes("Instagram shows a profile's posts only to logged-in users") && r.text.includes("UNSUPPORTED"), "Instagram profile: clear refusal with the links path");
+  r = await call("transcribe_profile", { url: "https://www.youtube.com/@fake", days: 30, max_videos: 10 });
+  console.log(`   [${r.ms} ms] ${r.text.split("\n").slice(2, 5).join(" | ")}`);
+  const id = (r.text.match(/batch_id: ([0-9a-f-]{36})/) || [])[1];
+  assert(!r.isError && id, "transcribe_profile starts a batch and returns its batch_id");
+  assert(r.text.includes("@fake on YouTube, last 30 days: 5 videos."), "the listing kept the 5 videos of the last 30 days");
+  let text = r.text;
+  for (let i = 0; i < 30 && !/3 done/.test(text); i++) {
+    await new Promise((res) => setTimeout(res, 2000));
+    text = (await call("get_batch_transcripts", { batch_id: id })).text;
+  }
+  console.log("   " + text.split("\n").slice(2, 3).join(""));
+  assert(text.includes("5 videos. 3 done, 2 not transcribed."), "3 videos transcribed; 2 over the Free plan length skipped");
+  assert(text.indexOf("vid000001a") < text.indexOf("short00002") && text.indexOf("short00002") < text.indexOf("vid000005e"), "newest first");
+  assert(text.includes("This is the spoken text of short00002") && text.includes("longer than the Free plan allows"), "transcripts and skip reasons are in the answer");
+  r = await call("get_batch_transcripts", { batch_id: id, start: 2, max_chars: 2000 });
+  assert(!r.isError && !r.text.includes("## 1. ") && r.text.includes("## 3. "), "get_batch_transcripts pages with start");
+  r = await call("transcribe_videos", { urls: ["https://www.youtube.com/watch?v=vid000001a", "https://youtu.be/vid000001a", "https://www.youtube.com/watch?v=linkonly07"] });
+  assert(!r.isError && r.text.includes("Your links: 2 videos."), "transcribe_videos removes duplicate links");
+  const lid = r.text.match(/batch_id: ([0-9a-f-]{36})/)[1];
+  text = r.text;
+  for (let i = 0; i < 20 && !/2 done/.test(text); i++) {
+    await new Promise((res) => setTimeout(res, 2000));
+    text = (await call("get_batch_transcripts", { batch_id: lid })).text;
+  }
+  assert(text.includes("2 done") && text.includes("spoken text of linkonly07"), "a link batch finishes; the first link is a cache hit");
+  r = await call("get_batch_transcripts", { batch_id: "00000000-0000-4000-8000-000000000000" });
+  assert(r.isError && r.text.includes("NOT_FOUND"), "an unknown batch_id is refused");
+  r = await call("account_status", {});
+  assert(r.text.includes("5 of 25"), `usage counts each delivered transcript (${r.text.split("\n")[1]})`);
+}
+
 // 6. Refresh token
 const ref = await (await fetch(`${BASE}/oauth/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
   body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tok.refresh_token, client_id: reg.client_id }) })).json();

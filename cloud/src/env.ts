@@ -1,4 +1,5 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+import type { BatchRunner } from "./batchrunner";
 import type { Dispatcher } from "./dispatcher";
 
 export interface Env {
@@ -14,6 +15,8 @@ export interface Env {
   UNAVAILABLE_SITES?: string;
   MONITORED_NODE?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
+  /** One object per profile or multi-link batch (src/batchrunner.ts). */
+  BATCH_RUNNER: DurableObjectNamespace<BatchRunner>;
   /** Worker version metadata (wrangler version_metadata binding). */
   CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };
   USER_RATE?: RateLimit;

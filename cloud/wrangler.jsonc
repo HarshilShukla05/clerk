@@ -32,8 +32,8 @@
   // "r2_buckets": [{ "binding": "STORE", "bucket_name": "clerk-store" }],
   "ai": { "binding": "AI" },
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
-  "durable_objects": { "bindings": [{ "name": "DISPATCHER", "class_name": "Dispatcher" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dispatcher"] }],
+  "durable_objects": { "bindings": [{ "name": "DISPATCHER", "class_name": "Dispatcher" }, { "name": "BATCH_RUNNER", "class_name": "BatchRunner" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Dispatcher"] }, { "tag": "v2", "new_sqlite_classes": ["BatchRunner"] }],
   "ratelimits": [
     { "name": "USER_RATE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
     { "name": "AUTH_RATE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }

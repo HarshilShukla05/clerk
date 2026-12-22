@@ -9,9 +9,20 @@ import type { FetchJob, Transcript } from "./types";
 export interface GetOptions {
   lang?: string;
   mode?: "auto" | "captions" | "whisper";
+  /** Batches check the per-minute limit once for the whole batch, not for each video. */
+  skipRateLimit?: boolean;
 }
 
-function cacheKey(id: string, opts: GetOptions) {
+export interface GetResult {
+  transcript: Transcript;
+  cacheHit: boolean;
+  /** The shared cache key, when the transcript is in the shared cache. */
+  key?: string;
+  /** From the user's own machine: not in the shared cache. */
+  private?: boolean;
+}
+
+export function cacheKey(id: string, opts: GetOptions) {
   return sha256Hex(`${id}|${opts.lang ?? ""}|${opts.mode ?? "auto"}`);
 }
 
@@ -30,7 +41,7 @@ export function cloudSttAvailable(env: Env): boolean {
 
 // A reset can break an in-flight RPC. Only repeat the fetch, before any
 // usage or cache writes. A fresh job id isolates late results and R2 parts.
-async function dispatch(env: Env, job: FetchJob) {
+export async function dispatch(env: Env, job: FetchJob) {
   const id = env.DISPATCHER.idFromName("global");
   for (let attempt = 0; ; attempt++) {
     try {
@@ -57,7 +68,7 @@ export async function getTranscript(
   userId: string,
   rawUrl: string,
   opts: GetOptions = {},
-): Promise<{ transcript: Transcript; cacheHit: boolean }> {
+): Promise<GetResult> {
   const t0 = Date.now();
   let key: string | undefined;
   let nodeId: string | undefined;
@@ -67,7 +78,7 @@ export async function getTranscript(
     if (!isSupportedHost(url.hostname)) {
       throw new ClerkError("UNSUPPORTED", `This site is not supported yet. Supported: ${SUPPORTED_SITES.join(", ")}.`);
     }
-    if (env.USER_RATE) {
+    if (env.USER_RATE && !opts.skipRateLimit) {
       const { success } = await env.USER_RATE.limit({ key: userId });
       if (!success) throw new ClerkError("RATE_LIMITED", "Too many requests. Wait a minute and try again.");
     }
@@ -88,7 +99,7 @@ export async function getTranscript(
             logRequest(env, { userId, url: "[private]", key, cacheHit: true, ok: true, ms: Date.now() - t0, nodeId: "own" }),
           ]),
         );
-        return { transcript: shared, cacheHit: true };
+        return { transcript: shared, cacheHit: true, key };
       }
       privateRequest = true;
       if (url.username || url.password || url.port) throw new ClerkError("BAD_URL", "Use a public video link.");
@@ -98,7 +109,7 @@ export async function getTranscript(
           ctx.waitUntil(
             logRequest(env, { userId, url: "[private]", key: undefined, cacheHit: own.cacheHit, ok: true, ms: Date.now() - t0, nodeId: "own" }).catch(() => {}),
           );
-          return own;
+          return { ...own, private: true };
         }
         privateRequest = false;
       } catch (error) {
@@ -124,7 +135,7 @@ export async function getTranscript(
           logRequest(env, { userId, url: url.toString(), key, cacheHit: true, ok: true, ms: Date.now() - t0 }),
         ]),
       );
-      return { transcript: cached, cacheHit: true };
+      return { transcript: cached, cacheHit: true, key };
     }
 
     // Sites the fetch nodes cannot reach right now (e.g. TikTok is blocked where the node runs).
@@ -226,7 +237,7 @@ export async function getTranscript(
         logRequest(env, { userId, url: url.toString(), key: k, cacheHit: false, ok: true, ms: Date.now() - t0, nodeId }),
       ]),
     );
-    return { transcript, cacheHit: false };
+    return { transcript, cacheHit: false, key: k };
   } catch (err) {
     const e = err instanceof ClerkError ? err : new ClerkError("INTERNAL", (err as Error)?.message ?? String(err));
     if (!(err instanceof ClerkError)) console.error("getTranscript internal error", err);

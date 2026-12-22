@@ -34,14 +34,19 @@ export function proxyFor(url: string): string {
   return config.proxy;
 }
 
-function baseArgs(url = ""): string[] {
+/** Options for every yt-dlp call: no config files, only the allowed extractors, the node's cookies and proxy. */
+export function commonArgs(url = ""): string[] {
   // --ignore-config: no config file on the machine can add options (for example --exec).
-  const a = ["--ignore-config", "--no-warnings", "--no-playlist", "--no-progress", "--use-extractors", EXTRACTORS];
+  const a = ["--ignore-config", "--no-warnings", "--no-progress", "--use-extractors", EXTRACTORS];
   if (config.cookiesFile) a.push("--cookies", config.cookiesFile);
   if (config.cookiesFromBrowser) a.push("--cookies-from-browser", config.cookiesFromBrowser);
   const proxy = proxyFor(url);
   if (proxy) a.push("--proxy", proxy);
   return a;
+}
+
+function baseArgs(url = ""): string[] {
+  return [...commonArgs(url), "--no-playlist"];
 }
 
 export async function fetchInfo(url: string): Promise<RawInfo> {

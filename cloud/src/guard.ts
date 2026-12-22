@@ -1,3 +1,4 @@
+import { cleanupBatches } from "./batches";
 import type { Env } from "./env";
 
 /**
@@ -62,4 +63,5 @@ export async function cleanup(env: Env) {
     env.DB.prepare(`DELETE FROM counters WHERE day < ?1`).bind(new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10)),
     env.DB.prepare(`DELETE FROM events WHERE created_at < ?1`).bind(now - 365 * 86400),
   ]);
+  await cleanupBatches(env, now);
 }

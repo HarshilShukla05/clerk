@@ -40,6 +40,10 @@
       {
         "name": "DISPATCHER",
         "class_name": "Dispatcher"
+      },
+      {
+        "name": "BATCH_RUNNER",
+        "class_name": "BatchRunner"
       }
     ]
   },
@@ -48,6 +52,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "Dispatcher"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "BatchRunner"
       ]
     }
   ],

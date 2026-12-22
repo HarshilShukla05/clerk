@@ -17,6 +17,7 @@ import { handleApi } from "./api";
 import { appRoute } from "./app";
 
 export { Dispatcher } from "./dispatcher";
+export { BatchRunner } from "./batchrunner";
 
 const base = (env: Env, req: Request) => (env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, "");
 

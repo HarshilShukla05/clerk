@@ -59,7 +59,10 @@ ${snippet(mcp)}
 <details><summary>Available tools</summary>
 <p><code>account_status</code> returns your plan and remaining allowance.</p>
 <p><code>get_transcript</code> takes a video URL and can include timestamps.</p>
-<p><code>search_transcript</code> takes a URL and a search phrase and returns matching passages with times.</p></details>`;
+<p><code>search_transcript</code> takes a URL and a search phrase and returns matching passages with times.</p>
+<p><code>transcribe_profile</code> takes a YouTube channel or TikTok profile link and a number of days (up to 90), and transcribes the newest videos (up to 50).</p>
+<p><code>transcribe_videos</code> takes up to 50 video links, for example Instagram reels copied from a profile.</p>
+<p><code>get_batch_transcripts</code> reads the progress and results of a profile or multi-link request.</p></details>`;
 
   const auth = '-H "Authorization: Bearer $CLERK_API_KEY"';
   const command = [
@@ -82,5 +85,10 @@ ${snippet(command)}
 <details><summary>Request fields and errors</summary>
 <p>Send <code>url</code> or shared <code>text</code> containing a link. Add <code>lang</code> such as <code>hi</code> for Hindi when you know the language.</p>
 <p>Check the HTTP status before copying a response. JSON errors include <code>code</code> and <code>message</code>.</p>
-<p><b>401</b> Check your key. <b>422</b> Check whether the video is public and has speech. <b>429</b> Check the error code for rate or monthly limits. <b>503</b> Wait and try again later.</p></details>`;
+<p><b>401</b> Check your key. <b>422</b> Check whether the video is public and has speech. <b>429</b> Check the error code for rate or monthly limits. <b>503</b> Wait and try again later.</p></details>
+<h2>4. A creator's recent videos</h2>
+${snippet(['curl -sS "' + base + '/api/batches"', auth, '-H "Content-Type: application/json"', `-d '{"url":"https://www.youtube.com/@name","days":30,"max_videos":20}'`].join(" \\\n  "))}
+<p>This starts a batch and returns <code>202</code> with its <code>id</code>. Works for YouTube channels and TikTok profiles. Instagram, X, Facebook and LinkedIn show profiles only to logged-in users: send their video links as <code>{"urls": [...]}</code> instead (up to 50).</p>
+${snippet('curl -sS "' + base + '/api/batches/$BATCH_ID" ' + auth)}
+<p>Read <code>status</code> (<code>listing</code>, <code>running</code>, <code>done</code> or <code>failed</code>) and each item's <code>text</code>, newest first. Add <code>?format=text</code> for one text document. Each delivered transcript uses one from your monthly allowance. Batches are kept for 7 days. You can run one batch at a time and 10 a day.</p>`;
 }

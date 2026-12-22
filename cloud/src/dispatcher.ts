@@ -1,11 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
+import { canRun } from "./routing";
 import type { FetchJob, NodeResult } from "./types";
 
 interface NodeAttachment {
   nodeId: string;
   capacity: number;
   version: string;
+  /** Job kinds beyond single videos that the node announced in "hello" (e.g. "list"). */
+  features?: string[];
   connectedAt: number;
   /** Last real message from the node (hello, progress, done, fail). */
   lastSeen?: number;
@@ -124,8 +127,10 @@ export class Dispatcher extends DurableObject<Env> {
     return n;
   }
 
-  private pick(exclude: Set<string>, freeOnly = false): { ws: WebSocket; att: NodeAttachment } | null {
-    const candidates = this.nodes().filter((n) => !exclude.has(n.att.nodeId) && (!freeOnly || this.load(n.att.nodeId) < n.att.capacity));
+  private pick(exclude: Set<string>, freeOnly = false, job?: FetchJob): { ws: WebSocket; att: NodeAttachment } | null {
+    const candidates = this.nodes().filter(
+      (n) => !exclude.has(n.att.nodeId) && canRun(n.att, job) && (!freeOnly || this.load(n.att.nodeId) < n.att.capacity),
+    );
     if (!candidates.length) return null;
     candidates.sort((a, b) => this.load(a.att.nodeId) / a.att.capacity - this.load(b.att.nodeId) / b.att.capacity);
     return candidates[0];
@@ -148,16 +153,20 @@ export class Dispatcher extends DurableObject<Env> {
 
   private send(p: Pending) {
     clearTimeout(p.timer);
-    const candidates = this.nodes().filter((n) => !p.tried.has(n.att.nodeId));
+    const candidates = this.nodes().filter((n) => !p.tried.has(n.att.nodeId) && canRun(n.att, p.job));
     if (!candidates.length) {
       this.finish(p.job.id, {
         ok: false,
         code: p.tried.size ? "FETCH_FAILED" : "NO_NODES",
-        message: p.tried.size ? "The fetch node stopped responding." : "No fetch node is online right now.",
+        message: p.tried.size
+          ? "The fetch node stopped responding."
+          : p.job.kind === "list"
+            ? "No fetch node can list profiles right now."
+            : "No fetch node is online right now.",
       });
       return;
     }
-    const node = this.pick(p.tried, true);
+    const node = this.pick(p.tried, true, p.job);
     if (!node) {
       // Every node is full: wait in line for a slot, or refuse when the line is long.
       if (this.queue.length >= MAX_QUEUE) {
@@ -191,7 +200,7 @@ export class Dispatcher extends DurableObject<Env> {
         this.queue.shift();
         continue;
       }
-      if (!this.pick(p.tried, true)) return;
+      if (!this.pick(p.tried, true, p.job)) return;
       this.queue.shift();
       this.send(p);
     }
@@ -237,6 +246,7 @@ export class Dispatcher extends DurableObject<Env> {
           lastSeen: Date.now(),
           capacity: Math.max(1, Math.min(16, Number(msg.capacity) || 3)),
           version: String(msg.version ?? "?").slice(0, 40),
+          features: Array.isArray(msg.features) ? msg.features.filter((f: unknown) => typeof f === "string").slice(0, 8).map((f: string) => f.slice(0, 20)) : [],
         });
         this.drain();
         break;
@@ -254,7 +264,7 @@ export class Dispatcher extends DurableObject<Env> {
         const p = this.pending.get(msg.id);
         if (!p || p.nodeId !== att.nodeId) break;
         // "retry" failures (e.g. the node is blocked or rate-limited) go to another node.
-        if (msg.retry && this.pick(p.tried)) this.send(p);
+        if (msg.retry && this.pick(p.tried, false, p.job)) this.send(p);
         else
           this.finish(msg.id, {
             ok: false,
@@ -304,6 +314,7 @@ export class Dispatcher extends DurableObject<Env> {
       nodes: this.nodes().map((n) => ({
         id: n.att.nodeId,
         version: n.att.version,
+        features: n.att.features ?? [],
         capacity: n.att.capacity,
         busy: this.load(n.att.nodeId),
         connectedSec: Math.round((Date.now() - n.att.connectedAt) / 1000),

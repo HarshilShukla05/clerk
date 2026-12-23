@@ -14,8 +14,10 @@ MCP client ──OAuth + /mcp──▶ Worker (this folder) ──▶ R2 cache h
                                 └─▶ Workers AI Whisper (audio parts, 4 at a time) ──▶ R2 + D1
 ```
 
-- **Worker**: OAuth 2.1 server (dynamic client registration, PKCE), Google sign-in, MCP tools
-  `get_transcript`, `search_transcript`, `account_status`, website pages, `/status`, `/admin`.
+- **Worker**: OAuth 2.1 server (dynamic client registration, PKCE), Google sign-in, the MCP tools
+  (`src/mcp.ts`), the REST API, website pages, `/status`, `/admin`.
+- **BatchRunner** (Durable Object): runs profile and multi-link requests in the background.
+  See [profile transcripts](../docs/profile-transcripts.md).
 - **Fetch nodes** (`../src/fetchnode.ts`): run yt-dlp on a home network, because video sites block
   data-center IPs. A node connects out to the Worker, so it needs no open port. Captions go back as
   text. A node with a GPU and `LOCAL_STT=1` transcribes audio itself while at most one job waits.
@@ -34,6 +36,27 @@ Everything here fits the Workers Free plan. No card is needed:
 Free-plan limits to watch: 100,000 requests a day, 10 ms CPU per request, 1,000 KV writes a day
 (about 200 new sign-ins a day). `/status` and Workers Logs show when you get near them.
 
+### Change these first
+
+`wrangler.jsonc` holds the settings of clerk.discomp.cloud. They are not secret, but they point at
+that service, so replace them with yours before you deploy:
+
+| In `wrangler.jsonc` | Set it to |
+|---|---|
+| `routes`, `workers_dev` | Your domain. Or delete `routes` and set `workers_dev` to `true` |
+| `vars.PUBLIC_URL` | Your public URL, with no `/` at the end |
+| `vars.OAUTH_CLIENT_ID` | Your Google OAuth client ID |
+| `kv_namespaces[0].id`, `d1_databases[0].database_id` | The IDs from the commands below |
+| `vars.MONITORED_NODE` | The `NODE_ID` of your main fetch node |
+| `vars.UNAVAILABLE_SITES` | Sites your nodes cannot reach, or `""` |
+| `vars.DISCOMP_IMAGE` | Delete it, unless you offer jobs on users' Discomp machines |
+
+The website is also written for clerk.discomp.cloud. Replace `SITE` and the author details in
+`src/seo.ts`, the URLs and text in `design/landing/index.html`, and the privacy policy and terms in
+`src/pages.ts`: those describe how the original service handles data, not yours.
+
+### Create the storage and deploy
+
 ```bash
 cd cloud && npm ci
 export CLOUDFLARE_API_TOKEN=...          # token with Workers Scripts, D1 and Workers KV edit rights
@@ -46,17 +69,18 @@ Optional, for overflow speech-to-text on Cloudflare (R2 needs a card on file, Wo
 10,000 free neurons a day, about 210 audio minutes): create the `clerk-store` bucket, add a
 lifecycle rule that deletes `tmp/` after 1 day, and uncomment `r2_buckets` in `wrangler.jsonc`.
 
-Set `PUBLIC_URL` and `ADMIN_EMAILS` in `wrangler.jsonc`, then the secrets:
+Then set the secrets:
 
 | Secret | Value |
 |---|---|
 | `OAUTH_CLIENT_SECRET` (and the `OAUTH_CLIENT_ID` var in `wrangler.jsonc`) | Google Cloud console → OAuth client (Web). Redirect URIs: `<PUBLIC_URL>/oauth/google/callback` and `<PUBLIC_URL>/auth/google/callback` |
+| `ADMIN_EMAILS` | Google emails that may open `/admin`, comma-separated |
 | `SESSION_SECRET` | `openssl rand -hex 32` |
 | `NODE_TOKEN` | `openssl rand -hex 32`. Fetch nodes use the same value. |
 | `DODO_API_KEY`, `DODO_WEBHOOK_SECRET`, `DODO_PRODUCT_ID` | Later, for paid plans |
 
 ```bash
-npx wrangler secret put GOOGLE_CLIENT_ID     # repeat for each secret
+npx wrangler secret put SESSION_SECRET     # repeat for each secret
 npx wrangler deploy
 ```
 
@@ -66,7 +90,7 @@ On a machine with a home internet connection, Node 22, ffmpeg and yt-dlp:
 
 ```bash
 npm ci && npm run build
-CLERK_URL=https://<your worker> NODE_TOKEN=<same token> NODE_ID=trinity NODE_CAPACITY=3 node dist/fetchnode.js
+CLERK_URL=https://<your worker> NODE_TOKEN=<same token> NODE_ID=home-1 NODE_CAPACITY=3 node dist/fetchnode.js
 ```
 
 Optional: `YTDLP_PROXY` (route downloads through a proxy), `YTDLP_COOKIES` (a cookies.txt file),

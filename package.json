@@ -16,12 +16,15 @@
     "start": "node dist/index.js",
     "start:http": "node dist/index.js --http",
     "cli": "node dist/cli.js",
-    "node": "node dist/fetchnode.js"
+    "node": "node dist/fetchnode.js",
+    "test": "npm run build && node --test test/*.test.mjs image/*.test.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/HarshilShukla05/clerk.git" },
+  "homepage": "https://clerk.discomp.cloud",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"

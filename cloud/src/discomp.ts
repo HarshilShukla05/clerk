@@ -66,7 +66,7 @@ async function openKey(env: Env, user: User, link: Link) {
   const { params, key } = await encryption(env, user, link.fleet_id, raw.slice(0, 12));
   return new TextDecoder().decode(await crypto.subtle.decrypt(params, key, raw.slice(12)));
 }
-async function call(user: User, token: string, path: string, body?: string): Promise<unknown> {
+async function call(env: Env, user: User, token: string, path: string, body?: string): Promise<unknown> {
   const response = await fetch("https://api.discomp.cloud/v1/" + path, {
     method: body ? "POST" : "GET",
     redirect: "error",
@@ -81,19 +81,19 @@ async function call(user: User, token: string, path: string, body?: string): Pro
   if (response.status === 401 || response.status === 403) {
     throw new ClerkError(
       "NOT_SIGNED_IN",
-      "Connect a valid Discomp key for the same Google account at clerk.discomp.cloud/own.",
+      `Connect a valid Discomp key for the same Google account at ${env.PUBLIC_URL}/own.`,
     );
   }
   if (!response.ok)
     throw new ClerkError(
       "FETCH_FAILED",
-      "Discomp returned HTTP " + response.status + ". Check your fleet at clerk.discomp.cloud/own.",
+      `Discomp returned HTTP ${response.status}. Check your fleet at ${env.PUBLIC_URL}/own.`,
     );
   return response.json();
 }
 export async function connect(env: Env, user: User, token: string) {
   if (!/^dk_[a-z2-7]{48}$/.test(token)) throw new ClerkError("NOT_SIGNED_IN", "Enter a Discomp API key.");
-  const fleet = fleetSchema.parse(await call(user, token, "fleet"));
+  const fleet = fleetSchema.parse(await call(env, user, token, "fleet"));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const { params, key } = await encryption(env, user, fleet.fleet_id, iv);
   const sealed = new Uint8Array(await crypto.subtle.encrypt(params, key, encoder.encode(token)));
@@ -108,7 +108,7 @@ export async function connect(env: Env, user: User, token: string) {
 }
 export async function fleetStatus(env: Env, user: User, link: Link) {
   const token = await openKey(env, user, link);
-  const fleet = fleetSchema.parse(await call(user, token, "fleet"));
+  const fleet = fleetSchema.parse(await call(env, user, token, "fleet"));
   if (fleet.fleet_id !== link.fleet_id) throw new ClerkError("NOT_SIGNED_IN", "Reconnect Discomp.");
   return fleet;
 }
@@ -207,7 +207,7 @@ export async function privateTranscript(
   if (job.body) return { transcript: JSON.parse(job.body) as Transcript, cacheHit: true };
   const token = await openKey(env, user, link);
   if (!job.job_id) {
-    const reply = z.object({ job_id: jobId }).parse(await call(user, token, "jobs", job.submission));
+    const reply = z.object({ job_id: jobId }).parse(await call(env, user, token, "jobs", job.submission));
     job.job_id = reply.job_id;
     await env.DB.prepare("UPDATE private_jobs SET job_id=?1 WHERE request_id=?2")
       .bind(reply.job_id, job.request_id)
@@ -216,7 +216,7 @@ export async function privateTranscript(
   // A second MCP call resumes the same job, including after a client disconnect.
   // The free plan allows 50 outgoing requests per call: fleet + submit + at most MAX_POLLS checks.
   for (let poll = 0; poll < MAX_POLLS; poll++) {
-    const state = result.parse(await call(user, token, "jobs/" + jobId.parse(job.job_id)));
+    const state = result.parse(await call(env, user, token, "jobs/" + jobId.parse(job.job_id)));
     if (state.state === "queued" || state.state === "running") {
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));
       continue;

@@ -1,213 +1,92 @@
-# clerk
+# Clerk
 
-Paste a reel or video link in your agent's chat. The agent calls this MCP server and the transcript drops into the chat.
+[![CI](https://github.com/HarshilShukla05/clerk/actions/workflows/ci.yml/badge.svg)](https://github.com/HarshilShukla05/clerk/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Works with Claude Code, Claude Desktop, claude.ai (remote connector), Codex, Cursor, and any other MCP client.
-Sites: Instagram, YouTube, TikTok, X, Facebook, LinkedIn, Reddit, Vimeo, podcasts, and the 1000+ other sites that [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports.
+Your AI can't watch reels. Clerk lets it read them.
 
-## How it works
+Paste a reel, Short or video link in Claude, Codex, Cursor or any other [MCP](https://modelcontextprotocol.io) client, and the transcript comes back in the chat. Clerk uses the video's own captions when it has them, and speech-to-text when it doesn't.
+
+## Pick how to run it
+
+| | Good for | Start |
+|---|---|---|
+| **Hosted** | Trying it now. Google sign-in, 25 free transcripts a month | Below |
+| **Local** | Your own machine, no account, no limit | [docs/local-server.md](docs/local-server.md) |
+| **Self-hosted service** | Running the whole service for other people, on Cloudflare | [cloud/README.md](cloud/README.md) |
+
+### Hosted
+
+```bash
+claude mcp add --transport http clerk https://clerk.discomp.cloud/mcp   # Claude Code
+codex mcp add clerk --url https://clerk.discomp.cloud/mcp               # Codex
+```
+
+In claude.ai: **Settings → Connectors → Add custom connector**, then paste `https://clerk.discomp.cloud/mcp`.
+There is also a [REST API](https://clerk.discomp.cloud/developers/api).
+
+### Local
+
+You need Node 20+, `ffmpeg` and `yt-dlp`.
+
+```bash
+git clone https://github.com/HarshilShukla05/clerk.git && cd clerk
+npm ci && npm run build
+node dist/cli.js "https://www.youtube.com/watch?v=jNQXAC9IVRw" --timestamps   # try it
+claude mcp add clerk -s user -- node "$PWD/dist/index.js"                     # add it to Claude Code
+```
+
+Videos without captions also need a speech-to-text provider (Groq, OpenAI or a local Whisper): see [the local guide](docs/local-server.md#speech-to-text-for-videos-with-no-captions).
+
+## Tools
+
+| Tool | Hosted | Local | What it does |
+|---|---|---|---|
+| `get_transcript` | yes | yes | One link in, transcript out |
+| `search_transcript` | yes | | Where a word is said in a video, with times |
+| `transcribe_profile` | yes | | A creator's recent videos, up to 90 days back and 50 videos |
+| `transcribe_videos` | yes | | Up to 50 links in one request |
+| `get_batch_transcripts` | yes | | Progress and results of the two above |
+| `account_status` | yes | | Plan and transcripts left |
+| `run_code` | | yes | The agent writes JavaScript against transcripts, so long ones stay out of the chat |
+
+`transcribe_profile` reads YouTube channels and TikTok profiles. It does not read Instagram, X, Facebook or LinkedIn profiles: for those, send the video links with `transcribe_videos`. TikTok is currently off on the hosted service.
+
+## How the hosted service works
 
 ```
-link ──▶ yt-dlp reads the video info
-           ├─ captions exist?  ──▶ download captions ──▶ clean text      (fast, free)
-           └─ no captions      ──▶ download audio ──▶ speech-to-text     (Groq / OpenAI / local Whisper)
-                                                          │
-                                       cache (~/.cache/clerk) ◀┘
+MCP client ──OAuth──▶ Cloudflare Worker ──▶ in the cache? return it
+                          │
+                          ▼
+                 Dispatcher (Durable Object) ──WebSocket──▶ fetch nodes (yt-dlp, ffmpeg)
+                                                              │
+                                 captions, or speech-to-text ◀┘  (node GPU or Workers AI)
 ```
 
-## Tools (code mode)
+Fetch nodes connect out to the Worker, so a node needs no open port. If one drops, its job moves to another.
 
-The server exposes two tools and one prompt:
+## What is in this repo
 
-| Name | What it does |
+| Path | |
 |---|---|
-| `get_transcript` | `url` in, transcript out. Title, author, post caption, transcript. Options: `lang`, `timestamps`, `mode`, `max_chars`. |
-| `run_code` | **Code mode.** The agent writes JavaScript against a typed `video` API. The code runs in the server and returns only what the agent asks for. Long transcripts do not fill the chat. |
-| prompt `transcript` | In Claude Code: `/mcp__clerk__transcript <url> [task]` |
+| `src/` | Local MCP server, CLI and the fetch node (`fetchnode.ts`) |
+| `cloud/` | The hosted service: Cloudflare Worker, database migrations, tests |
+| `scripts/` | Whisper helpers and the fetch node installer |
+| `image/` | Container image for transcript jobs on [Discomp](https://discomp.cloud) machines |
+| `design/` | Launch page and design system |
+| `docs/` | Guides and designs. The backlog, launch kit and release checklist are working notes for the hosted service |
+| `ops/` | How the hosted service's own cloud node is set up |
 
-`video` API inside `run_code`:
+## Use it responsibly
 
-```ts
-video.transcript(url, { lang?, mode?: "auto"|"captions"|"whisper", refresh? }) // -> Transcript {title, text, segments[], ...}
-video.metadata(url)                  // title, author, duration, description, caption languages
-video.search(t, "pricing", 10)       // hits with 10 s of context
-video.slice(t, 60, 120)              // text from 1:00 to 2:00
-video.withTimestamps(t, 15)          // "[m:ss] text" lines
-video.chunks(t, 8000)                // split for map-reduce
-video.fmtTime(75)                    // "1:15"
-```
+Clerk is for public videos you have a right to use. Transcripts belong to whoever made the video, and each platform's terms apply to you. Clerk doesn't get around logins, private accounts or paywalls, and changes that do will not be merged.
 
-Example the agent can write:
+## Contributing
 
-```js
-const urls = ["https://www.instagram.com/reel/AAA/", "https://youtu.be/BBB"];
-const ts = await Promise.all(urls.map((u) => video.transcript(u)));
-return ts.map((t) => ({ title: t.title, hits: video.search(t, "cold email").map((h) => h.time) }));
-```
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
 
-## Install
+## License and credits
 
-Requirements: Node 20+, `ffmpeg`, `yt-dlp`.
+[MIT](LICENSE). Clerk stands on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org) and [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Illustrations are from [Open Peeps](https://www.openpeeps.com) by Pablo Stanley (CC0).
 
-```bash
-# macOS
-brew install ffmpeg yt-dlp
-# or anywhere with uv
-uv tool install yt-dlp
-
-cd clerk
-npm install
-npm run build
-
-# test without an agent
-node dist/cli.js "https://www.youtube.com/watch?v=jNQXAC9IVRw" --timestamps
-```
-
-Keep yt-dlp current (`yt-dlp -U`, `brew upgrade yt-dlp` or `uv tool upgrade yt-dlp`). Sites change often, and an old yt-dlp is the most common cause of failures.
-
-## Speech-to-text (for videos with no captions)
-
-Most reels have no captions, so the server needs a speech-to-text provider. With the GPU runner backend (below) you need no API key. Otherwise the server picks the first provider that is configured:
-
-| Provider | Env | Notes |
-|---|---|---|
-| custom | `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL` | Any OpenAI-compatible `/audio/transcriptions` endpoint |
-| Groq | `GROQ_API_KEY` | `whisper-large-v3-turbo`. Fast and low cost. Recommended. |
-| OpenAI | `OPENAI_API_KEY` | `whisper-1` (change with `OPENAI_STT_MODEL`) |
-| local | needs `uv` | faster-whisper on your machine. Free, offline. Model: `LOCAL_WHISPER_MODEL` (default `small`). The first run downloads the model. GPU: `WHISPER_DEVICE=cuda`, and `WHISPER_CUDA_LIBS=1` if CUDA libs are not installed system-wide. |
-
-Force one with `STT_PROVIDER=groq|openai|custom|local|none`.
-
-## Logins (Instagram and others)
-
-Instagram, and sometimes TikTok, X, Facebook and YouTube, block anonymous requests. Give yt-dlp your browser's login cookies:
-
-```
-YTDLP_COOKIES_FROM_BROWSER=chrome      # or firefox, safari, edge, brave
-# or
-YTDLP_COOKIES=/path/to/cookies.txt     # Netscape format
-```
-
-Use an account you are OK to use for this. Heavy use can get an account rate-limited.
-
-## Connect it to your agent
-
-Replace `/ABS/PATH` with the real path to this folder.
-
-**Claude Code**
-
-```bash
-claude mcp add clerk -s user \
-  -e GROQ_API_KEY=gsk_... -e YTDLP_COOKIES_FROM_BROWSER=chrome \
-  -- node /ABS/PATH/clerk/dist/index.js
-```
-
-**Codex** (`~/.codex/config.toml`)
-
-```toml
-[mcp_servers.clerk]
-command = "node"
-args = ["/ABS/PATH/clerk/dist/index.js"]
-env = { GROQ_API_KEY = "gsk_...", YTDLP_COOKIES_FROM_BROWSER = "chrome" }
-tool_timeout_sec = 600
-```
-
-**Claude Desktop / Cursor** (`claude_desktop_config.json` / `.cursor/mcp.json`)
-
-```json
-{
-  "mcpServers": {
-    "clerk": {
-      "command": "node",
-      "args": ["/ABS/PATH/clerk/dist/index.js"],
-      "env": { "GROQ_API_KEY": "gsk_...", "YTDLP_COOKIES_FROM_BROWSER": "chrome" }
-    }
-  }
-}
-```
-
-## Run the heavy work on your GitHub self-hosted GPU runner
-
-Set `TRANSCRIBE_BACKEND=github` and the MCP server does no download or transcription work itself. For each new link it:
-
-1. starts the `transcribe` workflow (`.github/workflows/transcribe.yml`) on your self-hosted runner,
-2. waits for the run (progress goes to the agent),
-3. downloads `transcript.json` from the run's artifact, saves it in the local cache, and deletes the artifact.
-
-On the runner, Whisper `large-v3-turbo` runs on the GPU. Downloads also come from the runner's IP. A home IP gets fewer "are you a bot" blocks than a cloud IP.
-
-### One-time setup
-
-1. **Runner on this repo.** A runner on a personal account belongs to one repo. If your runner is on a different repo, register a second runner for `clerk` on the same machine: repo **Settings → Actions → Runners → New self-hosted runner**.
-2. **Runner machine needs:** NVIDIA driver, `ffmpeg`, `bash`, `curl`. The workflow installs `uv`, `yt-dlp`, faster-whisper and the CUDA libraries (cuBLAS and cuDNN as pip wheels) by itself. The first run downloads about 3 GB (CUDA libraries + model). Later runs use the runner's cache.
-3. **Repo variables** (Settings → Secrets and variables → Actions → Variables), all optional:
-
-   | Variable | Default | |
-   |---|---|---|
-   | `RUNNER_LABELS` | `["self-hosted","Linux","X64"]` | JSON list, e.g. `["self-hosted","Linux","X64","gpu"]` |
-   | `WHISPER_MODEL` | `large-v3-turbo` | `large-v3` is more accurate and slower |
-   | `WHISPER_DEVICE` | `auto` | `cuda` to fail fast when the GPU is not used |
-   | `WHISPER_CUDA_LIBS` | `1` | `0` if the machine has CUDA 12 + cuDNN 9 installed system-wide |
-   | `YTDLP_COOKIES_FROM_BROWSER` | | e.g. `chrome`, if a logged-in browser is on the runner machine |
-
-   Secret `YTDLP_COOKIES_TXT`: the text of a Netscape `cookies.txt` (for Instagram).
-4. **Test it by hand:** Actions → **transcribe** → Run workflow → paste a link. The transcript shows in the run summary. The "Check tools" step prints the GPU name.
-5. **Token for the MCP server:** create a fine-grained personal access token. Repository access: only `clerk`. Permissions: **Actions: Read and write**. Nothing else.
-6. **MCP config**, e.g. Claude Code:
-
-   ```bash
-   claude mcp add clerk -s user \
-     -e TRANSCRIBE_BACKEND=github \
-     -e GITHUB_RUNNER_REPO=HarshilShukla05/clerk \
-     -e GITHUB_RUNNER_TOKEN=github_pat_... \
-     -- node /ABS/PATH/clerk/dist/index.js
-   ```
-
-   | Env | Default | |
-   |---|---|---|
-   | `GITHUB_RUNNER_WORKFLOW` | `transcribe.yml` | |
-   | `GITHUB_RUNNER_REF` | `main` | Branch the workflow runs from |
-   | `GITHUB_RUNNER_TIMEOUT_MS` | `1800000` | |
-   | `GITHUB_API_URL` | `https://api.github.com` | For GitHub Enterprise |
-
-Each run has a fixed start cost: job pickup, checkout and `npm ci`. Expect that cost on top of the transcription time. Repeat links come from the local cache and start no job.
-
-The workflow scripts use `bash`. On a Windows runner, install Git for Windows, and install `uv` by hand.
-
-### Faster option: run the server on the GPU machine
-
-To skip the per-job start cost, run the MCP server on the GPU machine itself in HTTP mode (see "Share from your phone") with `STT_PROVIDER=local LOCAL_WHISPER_MODEL=large-v3-turbo WHISPER_CUDA_LIBS=1`. Then connect your agents to that URL.
-
-## Share from your phone (remote mode)
-
-Run the server in HTTP mode on a machine that stays on, and make it public with a tunnel:
-
-```bash
-MCP_AUTH_TOKEN=$(openssl rand -hex 16) GROQ_API_KEY=gsk_... YTDLP_COOKIES=/path/cookies.txt \
-  PORT=8787 node dist/index.js --http
-cloudflared tunnel --url http://localhost:8787      # or ngrok http 8787
-```
-
-In claude.ai: Settings → Connectors → Add custom connector → `https://<tunnel-host>/mcp?key=<MCP_AUTH_TOKEN>`.
-Then on your phone: open a reel → Share → Copy link (or share it to the Claude app) → send it in the chat.
-
-The endpoint also accepts `Authorization: Bearer <token>`. `GET /health` returns `ok`.
-
-## Other settings
-
-| Env | Default | |
-|---|---|---|
-| `TRANSCRIPT_MAX_CHARS` | `60000` | Cap on text that `get_transcript` returns. Use `run_code` for more. |
-| `TRANSCRIPT_CACHE_DIR` | `~/.cache/clerk` | Delete it to clear the cache. |
-| `CODE_TIMEOUT_MS` | `600000` | Time limit for one `run_code` call. |
-| `YTDLP_PATH`, `FFMPEG_PATH`, `UV_PATH` | from `PATH` | |
-
-## Security note
-
-`run_code` runs agent-written JavaScript in a `node:vm` context. That is not a hard sandbox. It is fine for your own agent on your own machine. In HTTP mode, always set `MCP_AUTH_TOKEN`, and do not give the URL to people you do not trust.
-
-## Limits
-
-- Audio over about 100 minutes goes to the speech-to-text API in 20-minute parts.
-- Datacenter IPs (cloud servers) often get "Sign in to confirm you're not a bot" from YouTube. Run the server at home, or give it cookies.
-- Private posts need cookies from an account that can see them.
+This project is not affiliated with Clerk, Inc. (clerk.com), or with any of the video platforms it reads.

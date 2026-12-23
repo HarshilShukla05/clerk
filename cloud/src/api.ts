@@ -3,7 +3,7 @@ import { batchJson, createBatch, formatBatch, readBatch } from "./batches";
 import { ClerkError } from "./canonical";
 import { accountSummary, getUser } from "./db";
 import type { Env } from "./env";
-import { getTranscript } from "./service";
+import { getTranscript, publicUrl } from "./service";
 import { sessionUserId } from "./session";
 
 /**
@@ -73,7 +73,7 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
       "NOT_SIGNED_IN",
       req.headers.get("X-Clerk-App") === "1"
         ? "Sign in to Clerk first, then tap Get transcript."
-        : "Missing or wrong API key. Create one at clerk.discomp.cloud/account.",
+        : `Missing or wrong API key. Create one at ${publicUrl(env)}/account.`,
     );
 
   if (path === "/api/me" && req.method === "GET") {

@@ -121,7 +121,7 @@ export async function getTranscript(
       throw new ClerkError(
         "QUOTA",
         `You used all ${acct.plan.monthlyTranscripts} transcripts of the ${acct.plan.name} plan this month.` +
-          (enabled(env, user) ? " Run Clerk on your Linux computer with no monthly cap: clerk.discomp.cloud/own" :
+          (enabled(env, user) ? ` Run Clerk on your Linux computer with no monthly cap: ${publicUrl(env)}/own` :
            acct.plan.id === "free" ? ` Upgrade at ${publicUrl(env)}/account` : " The limit resets on the 1st (UTC)."),
       );
     }

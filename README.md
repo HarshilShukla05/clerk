@@ -25,6 +25,11 @@ codex mcp add clerk --url https://clerk.discomp.cloud/mcp               # Codex
 In claude.ai: **Settings → Connectors → Add custom connector**, then paste `https://clerk.discomp.cloud/mcp`.
 There is also a [REST API](https://clerk.discomp.cloud/developers/api).
 
+Prefer a browser? Open the [web app](https://clerk.discomp.cloud/app). Search a completed
+transcript for a quote, follow its source link, or download TXT, Markdown, SRT or VTT.
+Subtitle downloads require existing timestamps. The last 20 results stay on that
+browser: reopen, search or remove them without another transcription request.
+
 ### Local
 
 You need Node 20+, `ffmpeg` and `yt-dlp`.

@@ -2,6 +2,7 @@
 // D1 and dispatcher run locally. A deterministic fetch node replaces the GPU.
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { chromium, devices } from "playwright";
 
 const base = "http://127.0.0.1:8787";
@@ -32,7 +33,8 @@ async function respond(e) {
   }
   const youtube = job.url === short;
   const meta = { url: job.url, id: run, title: youtube ? "Test Short" : "Test Reel", platform: youtube ? "YouTube" : "Instagram", duration: 8 };
-  const stt = { language: "hi", segments: [{ start: 0, end: 8, text: job.url === silence ? "  " : words }] };
+  const stt = { language: "hi", segments: job.url === silence ? [{ start: 0, end: 8, text: "  " }] :
+    [{ start: 0, end: 2.25, text: "नमस्ते •" }, { start: 3.125, end: 8, text: "A test transcript" }] };
   setTimeout(() => node.send(JSON.stringify({ t: "done", id: job.id, result: { meta, stt } })), 200);
 }
 let node = await connect();
@@ -282,6 +284,114 @@ try {
   assert.equal(await page.innerText("#rx"), words);
   console.log("ok - YouTube guide submits once, strips tracking and copies only the words");
 
+  // All workspace operations use the response or browser history. No new job,
+  // request, or quota use is allowed, including subtitle and Markdown downloads.
+  const beforeWorkspace = requests;
+  const usageBeforeWorkspace = (await account()).used;
+  await page.getByLabel("Find in transcript").fill("TEST");
+  assert.equal(await page.locator("#passages li").count(), 1);
+  assert.equal(await page.locator("#passages mark").innerText(), "test");
+  assert.equal(await page.locator("#passages .passage-time").innerText(), "00:03");
+  assert.equal(await page.locator("#passages a").getAttribute("href"), short + "?t=3s");
+  assert.equal(await page.locator("#passages a").getAttribute("rel"), "noopener noreferrer");
+  await page.getByLabel("Find in transcript").fill("• A test");
+  assert.equal(await page.locator("#passages li").count(), 1);
+  assert.equal(await page.locator("#passages .passage-time").innerText(), "00:00");
+  await page.getByLabel("Find in transcript").fill("[missing]");
+  assert.match(await page.innerText("#searchState"), /No matching/);
+  assert.equal(await page.locator("#passages li").count(), 0);
+  await page.getByLabel("Find in transcript").fill("");
+  assert.equal(await page.innerText("#rx"), words);
+  const expectedDownloads = {
+    txt: words,
+    md: "# Test Short\n\nSource: <" + short + ">\n\n" + words + "\n",
+    srt: "1\n00:00:00,000 --> 00:00:02,250\nनमस्ते •\n\n2\n00:00:03,125 --> 00:00:08,000\nA test transcript\n",
+    vtt: "WEBVTT\n\n00:00:00.000 --> 00:00:02.250\nनमस्ते •\n\n00:00:03.125 --> 00:00:08.000\nA test transcript\n",
+  };
+  for (const [format, expected] of Object.entries(expectedDownloads)) {
+    await page.getByLabel("Download transcript").selectOption(format);
+    const received = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const download = await received;
+    assert.equal(download.suggestedFilename(), "clerk-Test Short." + format);
+    assert.equal(await readFile(await download.path(), "utf8"), expected);
+    await download.delete();
+  }
+  await page.reload();
+  await page.click("#histbox summary");
+  await page.getByLabel("Search recent transcripts").fill("नमस्ते");
+  assert.equal(await page.locator("#hist li").count(), 2);
+  await page.getByLabel("Search recent transcripts").fill("short");
+  assert.equal(await page.locator("#hist li").count(), 1);
+  await page.locator("#hist").getByRole("button", { name: "Open", exact: true }).click();
+  assert.equal(await page.innerText("#rt"), "Test Short");
+  assert(await page.isHidden("#guide"));
+  assert.equal(await page.evaluate(() => document.activeElement.id), "rt");
+  await page.getByLabel("Find in transcript").fill("test");
+  assert.equal(await page.locator("#passages a").getAttribute("href"), short + "?t=3s");
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await page.setViewportSize({ width: 390, height: 900 });
+  if (process.env.CLERK_ARTIFACT_DIR) {
+    await page.screenshot({ path: process.env.CLERK_ARTIFACT_DIR + "/transcript-workspace.png", fullPage: true });
+  }
+  await page.getByLabel("Search recent transcripts").fill("not in history");
+  assert(await page.isVisible("#historyEmpty"));
+  await page.getByLabel("Search recent transcripts").fill("short");
+  await page.getByRole("button", { name: "Remove Test Short from recent transcripts" }).click();
+  await page.reload();
+  await page.click("#histbox summary");
+  assert.equal(await page.locator("#hist li").count(), 1);
+  assert.equal(await page.locator("#hist li").filter({ hasText: "Test Short" }).count(), 0);
+
+  // Text-only results from older releases remain usable; neither HTML nor URLs
+  // in browser storage are trusted as markup or executable links.
+  const originalHistory = await page.evaluate(() => localStorage.getItem("clerk.history"));
+  await page.evaluate(() => localStorage.setItem("clerk.history", JSON.stringify([
+    { title: "Older transcript", text: "<img src=x onerror=alert(1)> Old words", url: "javascript:alert(1)" },
+    { title: "Empty", text: "   " },
+  ])));
+  await page.reload();
+  await page.click("#histbox summary");
+  assert.equal(await page.locator("#hist li").count(), 1);
+  await page.locator("#hist").getByRole("button", { name: "Open", exact: true }).click();
+  assert(await page.isHidden("#sourceLink"));
+  assert(await page.locator('#exportFormat option[value="srt"]').isDisabled());
+  assert(await page.locator('#exportFormat option[value="vtt"]').isDisabled());
+  assert.equal(await page.locator("#rx img").count(), 0);
+  await page.getByLabel("Find in transcript").fill("<img");
+  assert.equal(await page.locator("#passages mark").innerText(), "<img");
+  assert.equal(await page.locator("#passages img").count(), 0);
+  assert.equal(await page.locator("#passages a").count(), 0);
+  await page.evaluate(() => localStorage.setItem("clerk.history", "{broken"));
+  await page.reload();
+  assert.match(await page.innerText("#historyState"), /could not be read/);
+  assert(await page.isHidden("#histbox"));
+  await page.evaluate(value => localStorage.setItem("clerk.history", value), originalHistory);
+  assert.equal(requests, beforeWorkspace);
+  assert.equal((await account()).used, usageBeforeWorkspace);
+  console.log("ok - passage search, source seeking, four downloads, saved timing, history search/removal, old text, safe rendering, no requests or quota");
+
+  // A storage failure must not turn a completed transcript into a failed job.
+  await page.reload();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Storage full", "QuotaExceededError"); };
+  });
+  await page.click("#histbox summary");
+  await page.getByRole("button", { name: "Remove Test Reel from recent transcripts" }).click();
+  assert.match(await page.innerText("#historyState"), /could not remove/);
+  assert.equal(await page.locator("#hist li").count(), 1);
+  await page.fill("#link", reel);
+  await page.click("#submit");
+  await status("Copied to your clipboard");
+  assert.match(await page.innerText("#historyState"), /could not be saved/);
+  assert.equal(await page.innerText("#rx"), words);
+  assert.equal(await clipboard(), words);
+  await page.reload();
+  console.log("ok - storage failure preserves the current result and explains unsaved history");
+
   await context.clearPermissions();
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
   await page.click("#paste");
@@ -335,7 +445,9 @@ try {
   await page.getByRole("button", { name: "Copied" }).waitFor();
   assert.equal(await clipboard(), "codex mcp add clerk --url " + base + "/mcp");
   await page.click('a[href="/developers/api"]');
-  await page.locator(".snippet button").last().click();
+  // The profile feature added more snippets after the single-video command.
+  // Select the operation being verified rather than its former position.
+  await page.locator(".snippet").filter({ hasText: base + '/api/transcript"' }).getByRole("button").click();
   await page.getByRole("button", { name: "Copied" }).waitFor();
   const command = await clipboard();
   assert(command.includes(base + "/api/transcript"));

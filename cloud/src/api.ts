@@ -105,6 +105,7 @@ export async function handleApi(req: Request, env: Env, ctx: ExecutionContext, p
           language: t.transcriptLang ?? null,
           cached: cacheHit,
           text: t.text,
+          ...(body.include_segments === true ? { segments: t.segments } : {}),
         },
         { headers: noStore },
       );

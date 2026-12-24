@@ -84,6 +84,7 @@ ${snippet(command)}
 <p>Read <code>text</code> from the JSON response. For plain text, append <code>?format=text</code> to the endpoint. Each successful request uses one transcript, including cache hits.</p>
 <details><summary>Request fields and errors</summary>
 <p>Send <code>url</code> or shared <code>text</code> containing a link. Add <code>lang</code> such as <code>hi</code> for Hindi when you know the language.</p>
+<p>Add <code>include_segments: true</code> to include the existing transcript cues as <code>segments</code>, each with <code>start</code> and <code>end</code> in seconds and <code>text</code>. Omit it for the smaller text-only response. The web app uses these cues for search and subtitle downloads without a second request.</p>
 <p>Check the HTTP status before copying a response. JSON errors include <code>code</code> and <code>message</code>.</p>
 <p><b>401</b> Check your key. <b>422</b> Check whether the video is public and has speech. <b>429</b> Check the error code for rate or monthly limits. <b>503</b> Wait and try again later.</p></details>
 <h2>4. A creator's recent videos</h2>

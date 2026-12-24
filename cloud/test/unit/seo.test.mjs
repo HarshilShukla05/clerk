@@ -66,6 +66,25 @@ describe("search and AI-answer files", () => {
     expect(faq.mainEntity).toHaveLength([...html.matchAll(/<details[^>]*><summary>/g)].length);
     expect(html).toContain("<!--JSONLD-->");
   });
+  it("links the software to its public source and separates local and hosted setup", async () => {
+    const repo = "https://github.com/HarshilShukla05/clerk";
+    const local = repo + "/blob/main/docs/local-server.md";
+    const graph = homeGraph();
+    expect(graph.find(n => n["@type"].includes("SoftwareApplication")).sameAs).toContain(repo);
+    const faq = graph.find(n => n["@type"] === "FAQPage");
+    const answer = faq.mainEntity.find(q => q.name === "Is Clerk open source?").acceptedAnswer.text;
+    const visible = html.split("<summary>Is Clerk open source?</summary>")[1].split("</details>")[0];
+    const listing = await seoPage("/llms.txt").text();
+    for (const url of [repo, local]) {
+      expect(visible).toContain(`href="${url}"`);
+      expect(listing).toContain(`](${url})`);
+    }
+    for (const text of [answer, listing]) {
+      expect(text).toContain("MIT");
+      expect(text).toContain("without a Clerk account");
+      expect(text).toContain("Google");
+    }
+  });
   it("offers Linux setup and explains the shared fallback without indexing the account flow", async () => {
     const plan = html.split('<div class="plan byo">')[1].split("</a>")[0];
     expect(plan).toContain('href="/own"');
@@ -77,7 +96,7 @@ describe("search and AI-answer files", () => {
     }
     const sitemap = await seoPage("/sitemap.xml").text();
     expect(sitemap).not.toContain("/own");
-    expect(sitemap).toContain("https://clerk.discomp.cloud/</loc><lastmod>2026-12-21</lastmod>");
+    expect(sitemap).toContain("https://clerk.discomp.cloud/</loc><lastmod>2026-12-24</lastmod>");
   });
   it("explains how to copy a Reel link and which account Clerk needs", async () => {
     const path = "/guides/instagram-reel-transcript";

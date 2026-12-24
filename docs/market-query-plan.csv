@@ -1,0 +1,22 @@
+cluster,intent,query,initial_language,geography,status
+transcript,consumer discovery,youtube transcript,en,worldwide,not measured
+transcript,consumer discovery,video to text,en,worldwide,not measured
+api,developer integration,youtube transcript api,en,worldwide,not measured
+api,developer integration,video transcription api,en,worldwide,not measured
+agent,agent integration,youtube mcp,en,worldwide,not measured
+agent,agent integration,youtube transcript mcp,en,worldwide,not measured
+automation,workflow setup,n8n youtube transcript,en,worldwide,not measured
+automation,workflow setup,youtube transcript to notion,en,worldwide,not measured
+reliability,problem solving,youtube transcript api not working,en,worldwide,not measured
+reliability,problem solving,youtube transcript api cloud blocked,en,worldwide,not measured
+batch,bulk workflow,download all transcripts youtube channel,en,worldwide,not measured
+retrieval,source search,search youtube channel transcripts,en,worldwide,not measured
+knowledge,knowledge ingestion,youtube rag,en,worldwide,not measured
+watchlist,recurring research,monitor youtube channel new videos,en,worldwide,not measured
+comparison,commercial comparison,supadata alternative,en,worldwide,not measured
+comparison,commercial comparison,best youtube transcript api,en,worldwide,not measured
+control,adjacent broad interest,youtube summarizer,en,worldwide,not measured
+localization,consumer discovery,transcrever video youtube,pt,BR,phrase validation and measurement pending
+localization,consumer discovery,youtube transkript,de,DE,phrase validation and measurement pending
+localization,consumer discovery,YouTube 文字起こし,ja,JP,phrase validation and measurement pending
+localization,consumer discovery,यूट्यूब वीडियो को टेक्स्ट में बदलें,hi,IN,phrase validation and measurement pending

@@ -1,6 +1,11 @@
 # Clerk for agents and workflows
 
-Owner: Codex. Review date: 2026-12-24. Product direction and first release scope.
+Owner: Codex. Review date: 2026-12-24. Product hypotheses and prototype scope.
+
+**Research-first update:** New feature work is paused. Read
+[market-validation.md](market-validation.md) for the source ledger, revised card
+priorities, search-data gaps and required validation gate. The cards below describe
+possible scopes, not a validated build queue. A1 remains an unfinished draft.
 
 ## Product thesis
 
@@ -41,13 +46,13 @@ and source discovery stays with its current owners.
   Verify against that installed combination as well as the published protocol.
 
 These sources establish compatibility requirements, not market size or willingness
-to pay. The prior competitor-page requests returned 403. The connected Search
-Console tool refused reads because its subscription is inactive. Do not invent
-traffic, competitor price comparisons or retention data from those failures.
+to pay. A later market pass retrieved competitor pages and pricing successfully;
+see the linked evidence ledger. Worldwide search demand and customer willingness
+to pay remain unmeasured. The connected Search Console subscription is inactive.
 
 ## Ranked feature cards
 
-### A1. Machine-readable MCP results — build first
+### A1. Machine-readable MCP results — prototype paused
 
 **User:** an engineer connecting Clerk to an agent or an orchestration step.
 **Job:** branch on a result or error without parsing prose.
@@ -61,7 +66,7 @@ from a failed tool call; the zero-wait path does not wait for transcription.
 **Value hypothesis:** fewer integration failures and faster first successful call.
 **Cost:** low relative to a new service; reuses current storage and jobs.
 
-### A2. Safe automation runs — next foundation
+### A2. Safe automation runs — investigate first
 
 **User:** an agent loop, n8n flow or backend job that can retry after a timeout.
 **Job:** submit once, resume by ID and read the same result without another charge.
@@ -155,18 +160,20 @@ that payments or a sustainable margin are validated.
 | Podcast research archive | Ingest permitted episodes within supported limits | Search themes and compare statements over time |
 | Claims review workflow | Return the source passage behind a quote | Assess it against independent evidence; Clerk does not certify truth |
 
-Start with two templates: a multi-video research brief and a transcript-to-document
-workflow. Observe completion and repeat use before expanding to all seven.
+Test two workflow concepts: a multi-video research brief and a transcript-to-document
+workflow. Observe current tasks and test prototypes before implementing templates.
 
 ## Focus and sequencing
 
-1. Ship A1 and verify it with real MCP transport tests. Keep PR #29 as a separate
-   browser usability release; it is not the main agent growth strategy.
-2. Validate A2's receipt/accounting design and build A3's simplest integration path.
-3. Recruit users already doing repeated video research. Choose A4 or A5 using their
-   recurring task and failure evidence, not the number of feature requests.
-4. Add team controls when developers embed Clerk in a service. Add private ingestion
-   only with a clear access and retention contract.
+1. Complete the market-validation gate for a single workflow. Obtain search data
+   where possible and direct evidence of current tasks, alternatives and repeat use.
+2. Investigate A2's reliability/accounting problem and A3's setup friction with
+   target builders. Keep A1 in draft while its market relevance and HTTP defect
+   remain unresolved. PR #29 remains separate and is not deployed by this work.
+3. Compare A4 and A5 using recurring task evidence. Do not expand the roadmap until
+   the selected experiment passes its stated threshold.
+4. Implement and release only the validated scope. Measure repeat use, processing
+   cost and support burden before choosing the next card.
 
 Avoid a general chat UI, another generic summarizer, a large connector catalog or
 unlimited ingestion promises at this stage. They add model cost, maintenance or
@@ -189,7 +196,7 @@ to pay from stars, raw tool calls or a successful demo.
 
 ## Current release boundary
 
-This PR implements A1 and documents the rest. It does not promise idempotent POSTs,
+This draft preserves an unfinished A1 prototype and documents the rest. It does not promise idempotent POSTs,
 free repeated single-transcript calls, webhooks, schedules, API-key authentication
 on MCP, a published SDK, or a live deployment. Cloudflare deployment access remains
 unconfigured in the current environment.

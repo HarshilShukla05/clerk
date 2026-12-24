@@ -111,6 +111,15 @@ details p{margin:0 0 10px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 ul.hist{list-style:none;padding:0;margin:0}ul.hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1.5px dashed #c9c2b4}
 ul.hist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.workspace-field{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
+.workspace-input{width:100%;min-width:0;font:inherit;padding:10px;border:2px solid var(--ink);border-radius:10px;background:var(--white);color:var(--ink)}
+.export-row{margin-top:14px}.export-row select{flex:1;min-width:110px;width:auto}
+.passages{padding:0;list-style:none;max-height:38vh;overflow:auto;font-size:14.5px}
+.passages li{padding:12px 0;border-bottom:1.5px dashed #c9c2b4}.passages p{white-space:pre-wrap;overflow-wrap:anywhere}
+.passage-time{font-variant-numeric:tabular-nums;font-weight:700}mark{background:var(--mark);color:var(--ink)}
+.hist .history-actions{flex-shrink:0}.hist .btn{font-size:13px;min-height:44px;padding:8px 10px}
+ul.hist li{flex-wrap:wrap}ul.hist li>span{flex:1 1 100%;white-space:normal;overflow-wrap:anywhere}
+#historyState:empty{display:none}#historyState{margin-top:12px}#searchState{margin-top:8px}
 ol.steps{padding-left:1.3em}ol.steps li{margin:.5em 0}code{font:13.5px ui-monospace,Menlo,monospace;background:#eae3d5;padding:1px 6px;border-radius:5px;word-break:break-all}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 `;
@@ -161,10 +170,26 @@ ${STORY}
 <input type="text" id="link" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a video link" aria-label="Video link" value="${esc(link ?? "")}" required>
 <button class="btn" id="submit">Get transcript</button><button class="btn ghost" id="paste" type="button" hidden>Paste</button></form>
 <div class="status" id="status" role="status" aria-live="polite"></div>
-<div class="card result" id="result" hidden><h2 id="rt"></h2><p class="mute small" id="rm"></p><div class="row"><button class="btn" id="copy" type="button">Copy</button></div><div class="text" id="rx"></div></div>
+<div class="card result" id="result" hidden>
+<h2 id="rt" tabindex="-1"></h2><p class="mute small" id="rm"></p>
+<div class="row"><button class="btn" id="copy" type="button">Copy</button><a id="sourceLink" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Open video</a></div>
+<label class="workspace-field" for="transcriptSearch">Find in transcript</label>
+<input class="workspace-input" type="search" id="transcriptSearch" placeholder="Find a word or phrase" autocomplete="off" maxlength="200">
+<p class="mute small" id="searchState" role="status"></p>
+<div class="text" id="rx"></div><ol class="passages" id="passages" hidden></ol>
+<label class="workspace-field" for="exportFormat">Download transcript</label>
+<div class="row export-row"><select class="workspace-input" id="exportFormat"><option value="txt">Plain text (.txt)</option><option value="md">Markdown (.md)</option><option value="srt">Subtitles (.srt)</option><option value="vtt">WebVTT (.vtt)</option></select><button class="btn ghost" type="button" id="download">Download</button></div>
+<p class="mute small" id="timingNote"></p>
+</div>
+<p class="mute small" id="historyState" role="status"></p>
 <p class="mute small quota">25 free transcripts a month</p>
 <div class="extras">
-<details id="histbox" hidden><summary>Recent transcripts</summary><ul class="hist" id="hist"></ul></details>
+<details id="histbox" hidden><summary>Recent transcripts</summary>
+<p class="mute small">Your last 20 transcripts, saved on this browser. People who use this browser can see them. Reopening or downloading does not use your monthly allowance.</p>
+<label class="workspace-field" for="historySearch">Search recent transcripts</label>
+<input class="workspace-input" type="search" id="historySearch" placeholder="Search titles or transcript text" autocomplete="off" maxlength="200">
+<p class="mute small" id="historyEmpty" role="status" hidden>No saved transcripts match.</p>
+<ul class="hist" id="hist"></ul></details>
 <div id="android" hidden>
 <details id="help"><summary>Can’t find Clerk in Instagram?</summary>
 <p>Tap <b>Share to… → More</b> to see all apps. Look for Clerk in Android’s <b>Settings → Apps</b>. A shortcut alone can’t receive links.</p>

@@ -1,6 +1,8 @@
 # Transcript workspace: first release
 
 Owner: Codex. Item: reuse completed transcripts in the web app.
+Status: implemented and locally verified in PR #29. Production deployment is blocked
+by missing Cloudflare authentication.
 
 ## Evidence and priority
 
@@ -21,6 +23,8 @@ These are workflow gaps, not proof of customer demand. There is no measured
 conversion, retention or revenue baseline in this review. Public competitor pages
 for Tactiq, YouTubeToTranscript and Descript returned HTTP 403. They supply no
 verified feature or price evidence here.
+The connected GSC Wizard account also refused research reads because it has no
+active subscription. No Search Console figures were available for this review.
 
 Rank these changes by reuse of existing data, clear user value, low operating cost
 and testable scope. Do not add an LLM call to produce output the transcript already
@@ -75,3 +79,49 @@ Build the deploy bundle. Publish to the existing Clerk Worker only with configur
 Cloudflare access, then verify the public app and status routes. Report deployment
 as blocked if access is absent. Keep live video and device checks separate from
 synthetic regression results.
+
+## Results on 2026-12-24
+
+| Check | Result |
+| --- | --- |
+| `npm test` at the repo root | 13 passed |
+| `cd cloud && npm run check && npm test` | TypeScript passed; 140 tests passed |
+| `python3 -B scripts/test_local_whisper.py` | 6 passed |
+| `CHROMIUM_PATH=/usr/bin/chromium npm run test:share` in `cloud` | Passed with local Worker, fake Google and synthetic node results |
+| `npx wrangler deploy --dry-run` in `cloud` | Passed; production bundle built |
+| Production deployment and live smoke test | Not run: `wrangler whoami` reports unauthenticated |
+
+Browser checks include widths 320, 390, 768 and 1280; actual downloaded file contents;
+phrases across cues; retained timing after reload; literal markup; old history;
+history read/write/remove failures; and unchanged transcript requests and usage.
+
+The first browser run was interrupted by a source edit that reloaded the local
+Worker and disconnected the fake node. Logs showed a subsequent 503. The stable
+run reached an existing developer-guide assertion: it clicked the last example,
+which is now a batch command. The test now selects the single-video example by its
+endpoint. It retains the command, key-placeholder and clipboard assertions. The
+full suite then passed.
+
+No schema, billing, quota, authentication, fetch node or Discomp changes are needed.
+The API includes cues only with `include_segments: true`; existing JSON and plain
+text callers retain their response shape. History remains device-local, as before.
+An unavailable or invalid cue disables subtitle exports for that result. No
+missing timing is estimated.
+
+## Continue the release
+
+The branch is `feat/transcript-workspace`. The PR is
+https://github.com/HarshilShukla05/clerk/pull/29.
+
+Configure Cloudflare deployment access in the Cloud environment's secret settings;
+do not put credentials in a chat, issue or file in the repo. The current GitHub
+connection returned 403 when listing Actions-secret metadata, so that route could
+not be verified either. After the PR is merged, update the checkout to the merged
+revision and run `cd /workspace/clerk/cloud && npx wrangler whoami`, then
+`npx wrangler deploy` for the existing Worker. Verify `/app`, `/developers/api` and
+`/status`, then a signed-in transcript, search, download and reopen. Record the
+deployed revision and results. Do not call the dry run a deployment.
+
+Next candidate: expose the existing creator and multi-link batch APIs in the web
+app with progress and partial results. Validate demand for that workflow before
+adding scheduled ingestion, new AI summaries or payment commitments.

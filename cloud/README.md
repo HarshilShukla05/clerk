@@ -103,7 +103,7 @@ Run it as a systemd service so it restarts. `/status` shows how many nodes are o
 ```bash
 node test/fake-google.mjs &                          # fake Google sign-in on :8899
 npx wrangler d1 migrations apply clerk --local -c wrangler.test.jsonc
-npx wrangler dev -c wrangler.test.jsonc &            # first: cp .dev.vars.test .dev.vars (fake values only)
+npx wrangler dev --local -c wrangler.test.jsonc &    # first: cp .dev.vars.test .dev.vars (fake values only)
 (cd .. && CLERK_URL=http://127.0.0.1:8787 NODE_TOKEN=local-node-token-abcdef NODE_ID=test-node node dist/fetchnode.js &)
 npm test                                             # unit tests
 URLS="https://streamable.com/moo=>whisper" MERGE_URL="https://streamable.com/moo?m=1" npm run test:e2e
@@ -125,3 +125,10 @@ python3 -B ../scripts/test_local_whisper.py
 ```
 
 Set `CHROMIUM_PATH` to use an existing Chromium executable. The browser test uses a mobile viewport, the local Worker and a simulated outgoing share menu. Follow the [Android device and release checks](../docs/backlog.md) for the actual Instagram chooser, trinity, historical quota review and monitoring.
+
+The same test checks passage search, source links, the contents of TXT/Markdown/SRT/VTT
+downloads, recent-result search and removal, old text-only history, and storage failures.
+It verifies that these operations do not send another transcript request or use quota.
+Set `CLERK_ARTIFACT_DIR` to an existing directory to save a workspace screenshot.
+Use `--local` to keep the test Worker's optional AI binding from requesting a remote
+Cloudflare session. The fake node supplies synthetic speech; the test uses no live videos.

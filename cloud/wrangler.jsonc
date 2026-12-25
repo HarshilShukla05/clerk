@@ -38,8 +38,8 @@
     { "name": "USER_RATE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
     { "name": "AUTH_RATE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
   ],
-  // Daily clean-up of old request logs (src/guard.ts cleanup).
-  "triggers": { "crons": ["17 3 * * *"] }
+  // Daily log cleanup and opt-in monitoring (requires CLERK_ISSUES_TOKEN).
+  "triggers": { "crons": ["17 3 * * *", "*/5 * * * *"] }
   // Secrets (wrangler secret put): ADMIN_EMAILS, OAUTH_CLIENT_SECRET, SESSION_SECRET,
   // NODE_TOKEN, DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_PRODUCT_ID
 }

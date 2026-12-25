@@ -14,6 +14,8 @@ export interface Env {
   /** Comma-separated sites to refuse at once, e.g. "tiktok.com" while no node can reach it. */
   UNAVAILABLE_SITES?: string;
   MONITORED_NODE?: string;
+  /** Optional secret, limited to Issues on the Clerk repository. */
+  CLERK_ISSUES_TOKEN?: string;
   DISPATCHER: DurableObjectNamespace<Dispatcher>;
   /** One object per profile or multi-link batch (src/batchrunner.ts). */
   BATCH_RUNNER: DurableObjectNamespace<BatchRunner>;

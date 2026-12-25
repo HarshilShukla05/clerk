@@ -8,6 +8,7 @@ import { handleMcp } from "./mcp";
 import { accountPage, consentPage, legal, message, newKeyPage, page, esc } from "./pages";
 import { clearSessionCookie, readCookie, sameOrigin, sessionCookie, sessionUserId, sign, verify } from "./session";
 import { billingCheckout, billingWebhook, billingReady } from "./billing";
+import { runMonitor } from "./alerts";
 import { adminDashboard } from "./admin";
 import { cleanup, guard, recordEvent } from "./guard";
 import { sitePage } from "./site";
@@ -298,8 +299,9 @@ export default {
     }
     return res;
   },
-  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(cleanup(env));
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (controller.cron === "17 3 * * *") ctx.waitUntil(cleanup(env));
+    if (controller.cron === "*/5 * * * *") ctx.waitUntil(runMonitor(env, Math.floor(controller.scheduledTime / 1000)));
   },
 } satisfies ExportedHandler<Env>;
 

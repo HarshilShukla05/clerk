@@ -61,7 +61,7 @@
       ]
     }
   ],
-  "triggers": { "crons": ["17 3 * * *"] },
+  "triggers": { "crons": ["17 3 * * *", "*/5 * * * *"] },
   "ratelimits": [
     {
       "name": "AUTH_RATE",

@@ -7,6 +7,7 @@ import { comic, publicPage } from "./public-design";
 import { esc, ICON_LINK, LOGO_PATH } from "./pages";
 
 export const SITE = "https://clerk.discomp.cloud";
+const REPOSITORY = "https://github.com/HarshilShukla05/clerk";
 const MCP_URL = `${SITE}/mcp`;
 
 /** Paths that are for signed-in people or apps, not for search. */
@@ -45,6 +46,7 @@ const APP = {
   "@type": ["SoftwareApplication", "WebApplication"],
   name: "Clerk",
   url: `${SITE}/`,
+  sameAs: [REPOSITORY],
   applicationCategory: "UtilitiesApplication",
   operatingSystem: "Web",
   description:
@@ -304,7 +306,7 @@ function robots(): string {
 function sitemap(): string {
   const entry = (path: string, updated?: string) =>
     `  <url><loc>${SITE}${path}</loc>${updated ? `<lastmod>${updated}</lastmod>` : ""}</url>`;
-  const urls = [entry("/", "2026-12-21"), ...GUIDES.map((g) => entry(`/guides/${g.slug}`, g.updated)), entry("/privacy"), entry("/terms")].join("\n");
+  const urls = [entry("/", "2026-12-24"), ...GUIDES.map((g) => entry(`/guides/${g.slug}`, g.updated)), entry("/privacy"), entry("/terms")].join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
@@ -318,8 +320,9 @@ function llms(): string {
 - Claude Code: \`claude mcp add --transport http clerk ${MCP_URL}\`
 - How it works: Clerk uses the video's captions when they exist and speech-to-text when they don't. A video someone already asked for comes back instantly.
 - Sites: Instagram, YouTube (Shorts and long videos), X, LinkedIn and Apple Podcasts; also Vimeo, Reddit, Snapchat, Pinterest, Twitch, Dailymotion, SoundCloud, Loom, Rumble, Bilibili, TED, Streamable, Kick, Bluesky and Facebook (Facebook often asks for a login). TikTok is not available yet. Public posts only.
-- Price: Free, 25 transcripts a month, videos up to 10 minutes, no card. Pro (more transcripts, longer videos) is coming soon.
-- Your machine: Sign in to Clerk and Discomp with the same Google account to transcribe videos on your own Linux computer. Turn on “Allow internet jobs” and connect a Discomp API key. Discomp jobs use the CPU. Macs and GPUs are not supported yet. Jobs on your machine have no monthly cap. Your plan’s video length limit applies. Shared fallback jobs count toward your monthly limit.
+- Hosted plan: Free with Google sign-in, 25 transcripts a month, videos up to 10 minutes, no card. Pro (more transcripts, longer videos) is coming soon.
+- Local setup: [Clerk source code on GitHub](${REPOSITORY}) (MIT license). [Run Clerk locally](${REPOSITORY}/blob/main/docs/local-server.md) from the command line or an MCP client without a Clerk account.
+- Your machine (hosted): Sign in to Clerk and Discomp with the same Google account to transcribe videos on your own Linux computer. Turn on “Allow internet jobs” and connect a Discomp API key. Discomp jobs use the CPU. Macs and GPUs are not supported yet. Jobs on your machine have no monthly cap. Your plan’s video length limit applies. Shared fallback jobs count toward your monthly limit.
 - Made by Harshil Shukla (https://harshil.discomp.cloud/).
 
 ## Guides

@@ -61,23 +61,25 @@ assert(tok.access_token && tok.refresh_token, "token exchange returns access and
 // 5. MCP
 const client = new Client({ name: "e2e", version: "1" });
 await client.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${tok.access_token}` } } }));
-const tools = (await client.listTools()).tools.map((t) => t.name);
+const listedTools = (await client.listTools()).tools;
+const tools = listedTools.map(t => t.name);
+assert(listedTools.every(t => t.outputSchema?.type === "object"), "all tools advertise an object output schema");
 assert(tools.includes("get_transcript") && tools.includes("search_transcript") && tools.includes("account_status"), `tools listed: ${tools.join(", ")}`);
 
 const call = async (name, args) => {
   const t0 = Date.now();
   const r = await client.callTool({ name, arguments: args });
-  return { ms: Date.now() - t0, isError: !!r.isError, text: r.content.map((c) => c.text).join("\n") };
+  return { ms: Date.now() - t0, isError: !!r.isError, data: r.structuredContent, text: r.content.map((c) => c.text).join("\n") };
 };
 
 let r = await call("account_status", {});
 assert(!r.isError && r.text.includes(`${WHO}@example.com`) && r.text.includes("Free"), "account_status shows the Google account and plan");
 
 r = await call("get_transcript", { url: "https://example.com/video.mp4" });
-assert(r.isError && r.text.includes("UNSUPPORTED"), "unsupported site is refused");
+assert(r.isError && r.data?.error.code === "UNSUPPORTED" && r.text.includes("UNSUPPORTED"), "unsupported site is refused");
 
 r = await call("get_transcript", { url: "http://localhost/x" });
-assert(r.isError && r.text.includes("BAD_URL"), "private address is refused");
+assert(r.isError && r.data?.error.code === "BAD_URL" && r.text.includes("BAD_URL"), "private address is refused");
 
 for (const extra of (process.env.URLS || "").split(",").filter(Boolean)) {
   const [u, expect] = extra.split("=>");
@@ -108,35 +110,49 @@ if (process.env.PROFILE) {
   assert(["transcribe_profile", "transcribe_videos", "get_batch_transcripts"].every((t) => tools.includes(t)), "batch tools listed");
   r = await call("transcribe_profile", { url: "https://www.instagram.com/edward.builds?evlk=MW9jdzdodTF6YmU4aw%3D%3D" });
   assert(r.isError && r.text.includes("Instagram shows a profile's posts only to logged-in users") && r.text.includes("UNSUPPORTED"), "Instagram profile: clear refusal with the links path");
-  r = await call("transcribe_profile", { url: "https://www.youtube.com/@fake", days: 30, max_videos: 10 });
+  r = await call("transcribe_profile", { url: "https://www.youtube.com/@fake", days: 30, max_videos: 10, wait_seconds: 0 });
   console.log(`   [${r.ms} ms] ${r.text.split("\n").slice(2, 5).join(" | ")}`);
-  const id = (r.text.match(/batch_id: ([0-9a-f-]{36})/) || [])[1];
+  const id = r.data?.batch_id;
   assert(!r.isError && id, "transcribe_profile starts a batch and returns its batch_id");
-  assert(r.text.includes("@fake on YouTube, last 30 days: 5 videos."), "the listing kept the 5 videos of the last 30 days");
   let text = r.text;
-  for (let i = 0; i < 30 && !/3 done/.test(text); i++) {
+  let data = r.data;
+  for (let i = 0; i < 30 && !["done", "failed"].includes(data.status); i++) {
     await new Promise((res) => setTimeout(res, 2000));
-    text = (await call("get_batch_transcripts", { batch_id: id })).text;
+    const progress = await call("get_batch_transcripts", { batch_id: id });
+    text = progress.text;
+    data = progress.data;
   }
+  assert(data.counts.total === 5 && data.counts.done === 3 && data.counts.skipped === 2, "structured counts describe complete and skipped outcomes");
+  assert(text.includes("@fake on YouTube, last 30 days: 5 videos."), "the listing kept the 5 videos of the last 30 days");
+  assert(data.items.filter(i => i.status === "done").every(i => i.text && i.source === "captions"), "batch transcripts are machine-readable source text");
   console.log("   " + text.split("\n").slice(2, 3).join(""));
   assert(text.includes("5 videos. 3 done, 2 not transcribed."), "3 videos transcribed; 2 over the Free plan length skipped");
   assert(text.indexOf("vid000001a") < text.indexOf("short00002") && text.indexOf("short00002") < text.indexOf("vid000005e"), "newest first");
   assert(text.includes("This is the spoken text of short00002") && text.includes("longer than the Free plan allows"), "transcripts and skip reasons are in the answer");
   r = await call("get_batch_transcripts", { batch_id: id, start: 2, max_chars: 2000 });
   assert(!r.isError && !r.text.includes("## 1. ") && r.text.includes("## 3. "), "get_batch_transcripts pages with start");
-  r = await call("transcribe_videos", { urls: ["https://www.youtube.com/watch?v=vid000001a", "https://youtu.be/vid000001a", "https://www.youtube.com/watch?v=linkonly07"] });
+  r = await call("transcribe_videos", { urls: ["https://www.youtube.com/watch?v=vid000001a", "https://youtu.be/vid000001a", "https://www.youtube.com/watch?v=linkonly07"], wait_seconds: 0 });
   assert(!r.isError && r.text.includes("Your links: 2 videos."), "transcribe_videos removes duplicate links");
-  const lid = r.text.match(/batch_id: ([0-9a-f-]{36})/)[1];
+  const lid = r.data.batch_id;
   text = r.text;
-  for (let i = 0; i < 20 && !/2 done/.test(text); i++) {
+  data = r.data;
+  for (let i = 0; i < 20 && !["done", "failed"].includes(data.status); i++) {
     await new Promise((res) => setTimeout(res, 2000));
-    text = (await call("get_batch_transcripts", { batch_id: lid })).text;
+    const progress = await call("get_batch_transcripts", { batch_id: lid });
+    text = progress.text;
+    data = progress.data;
   }
   assert(text.includes("2 done") && text.includes("spoken text of linkonly07"), "a link batch finishes; the first link is a cache hit");
   r = await call("get_batch_transcripts", { batch_id: "00000000-0000-4000-8000-000000000000" });
   assert(r.isError && r.text.includes("NOT_FOUND"), "an unknown batch_id is refused");
   r = await call("account_status", {});
-  assert(r.text.includes("5 of 25"), `usage counts each delivered transcript (${r.text.split("\n")[1]})`);
+  assert(r.text.includes("5 of 25") && r.data.used === 5, `usage counts each delivered transcript (${r.text.split("\n")[1]})`);
+  r = await call("get_transcript", { url: "https://www.youtube.com/watch?v=linkonly07" });
+  assert(r.data.ok && r.data.transcript.source === "captions" && r.data.page.text.includes("spoken text"), "single transcript returns structured source and page");
+  r = await call("search_transcript", { url: "https://www.youtube.com/watch?v=linkonly07", query: "building" });
+  assert(r.data.hits.length === 1 && r.data.hits[0].start === 0, "search returns timestamped structured evidence");
+  r = await call("account_status", {});
+  assert(r.data.used === 7, "repeated shared-cache transcript and search calls still count; batch polling does not");
 }
 
 // 6. Refresh token

@@ -434,12 +434,23 @@ const day = (t: number | null) => (t ? new Date(t * 1000).toISOString().slice(0,
  * The batch as text for the chat: a status line, then finished transcripts newest first, from item `start`,
  * up to `maxChars`. Ends with where to continue.
  */
-export async function formatBatch(
+export interface BatchPageItem {
+  index: number;
+  url: string;
+  title: string | null;
+  status: ItemStatus;
+  text: string | null;
+  truncated: boolean;
+  source: string | null;
+  error: { code: string | null; message: string | null } | null;
+}
+
+export async function formatBatchResult(
   env: Env,
   b: BatchRow,
   items: ItemRow[],
   opts: { start?: number; maxChars?: number; timestamps?: boolean } = {},
-): Promise<string> {
+) {
   const start = Math.max(0, opts.start ?? 0);
   const max = Math.max(2000, opts.maxChars ?? 40000);
   const out: string[] = [
@@ -451,14 +462,22 @@ export async function formatBatch(
   if (b.note) out.push(b.note);
   let used = out.join("\n").length;
   let next: number | null = null;
+  const pageItems: BatchPageItem[] = [];
   for (const it of items) {
     if (it.idx < start) continue;
     let block: string;
+    const result: BatchPageItem = {
+      index: it.idx, url: it.url, title: it.title, status: it.status,
+      text: null, truncated: false, source: it.source,
+      error: it.status === "failed" || it.status === "skipped" ? { code: it.error_code, message: it.error } : null,
+    };
     const head = `\n## ${it.idx + 1}. ${day(it.posted_at)} · ${it.title || "(untitled)"}${it.duration ? ` · ${fmtTime(it.duration)}` : ""}\n${it.url}`;
     if (it.status === "done") {
       const t = await itemTranscript(env, it);
-      if (!t) block = `${head}\n(The transcript expired from the cache. Call get_transcript with this link.)`;
-      else {
+      if (!t) {
+        block = `${head}\n(The transcript expired from the cache. Call get_transcript with this link.)`;
+        result.error = { code: "RESULT_EXPIRED", message: "The transcript is no longer available in the cache." };
+      } else {
         const body = opts.timestamps ? withTimestamps(t.segments) : t.text;
         const room = max - used - head.length - 200;
         if (room < 500 && used > 1000) {
@@ -466,7 +485,10 @@ export async function formatBatch(
           break;
         }
         const cut = body.length > room;
-        block = `${head}\ntranscript: ${t.source}${t.transcriptLang ? ` (${t.transcriptLang})` : ""}\n\n${cut ? body.slice(0, Math.max(500, room)) + " …\n[Cut here. Call get_transcript with this link for the full text.]" : body}`;
+        result.text = cut ? body.slice(0, Math.max(500, room)) : body;
+        result.truncated = cut;
+        result.source = t.source;
+        block = `${head}\ntranscript: ${t.source}${t.transcriptLang ? ` (${t.transcriptLang})` : ""}\n\n${result.text}${cut ? " …\n[Cut here. Call get_transcript with this link for the full text.]" : ""}`;
       }
     } else if (it.status === "failed") block = `${head}\nNot transcribed: ${it.error ?? it.error_code}`;
     else if (it.status === "skipped") block = `${head}\n${it.error ?? "Skipped."}`;
@@ -476,6 +498,7 @@ export async function formatBatch(
       break;
     }
     out.push(block);
+    pageItems.push(result);
     used += block.length + 1;
   }
   if (next !== null) out.push(`\n[More below. Call get_batch_transcripts with batch_id ${b.id} and start=${next}.]`);
@@ -484,7 +507,15 @@ export async function formatBatch(
   }
   const quota = items.some((i) => i.error_code === "QUOTA");
   if (quota) out.push(`[Some videos were not transcribed: the monthly limit was reached. Plans: ${publicUrl(env)}/account]`);
-  return out.join("\n");
+  return { text: out.join("\n"), items: pageItems, start, next_start: next };
+}
+
+/** Keep the existing text API and MCP fallback on the same page-selection path. */
+export async function formatBatch(
+  env: Env, b: BatchRow, items: ItemRow[],
+  opts: { start?: number; maxChars?: number; timestamps?: boolean } = {},
+): Promise<string> {
+  return (await formatBatchResult(env, b, items, opts)).text;
 }
 
 /** JSON for the REST API. Every item's status; texts only for `limit` items from `start` (CPU and size). */

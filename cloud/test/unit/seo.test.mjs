@@ -125,6 +125,27 @@ describe("search and AI-answer files", () => {
       expect(body.replace(/<[^>]+>/g, "")).toContain(q.acceptedAnswer.text);
     }
   });
+  it("connects both tools to the summary guide and keeps phone setup private", async () => {
+    const sitemap = await seoPage("/sitemap.xml").text();
+    expect(sitemap).not.toContain("clerk.discomp.cloud/app");
+    const guide = await seoPage("/guides/give-a-video-to-claude").text();
+    const intro = guide.match(/<p class="sub">(.*?)<\/p>/)[1];
+    for (const slug of ["instagram-reel-transcript", "youtube-shorts-transcript"]) {
+      const body = await seoPage("/guides/" + slug).text();
+      expect(body).toContain('href="/guides/give-a-video-to-claude"');
+      expect(body).toContain('href="/app/ios"');
+      expect(intro).toContain('href="/guides/' + slug + '"');
+    }
+  });
+  it("distinguishes transcript summaries from video analysis and keeps setup consistent", async () => {
+    const guide = await seoPage("/guides/give-a-video-to-claude").text();
+    expect(guide).toContain("no video frames");
+    for (const page of [html, guide, await seoPage("/guides/x-video-transcript").text(), await seoPage("/llms.txt").text()]) {
+      const copy = page.replace(/<[^>]+>/g, "");
+      expect(copy).toMatch(/Connectors.{0,20}Add.{0,15}Custom.{0,15}Web/);
+      expect(copy).toContain("https://clerk.discomp.cloud/mcp");
+    }
+  });
   it("keeps form submissions disabled on connector guides", async () => {
     for (const slug of ["x-video-transcript", "give-a-video-to-claude"]) {
       const response = seoPage(`/guides/${slug}`);

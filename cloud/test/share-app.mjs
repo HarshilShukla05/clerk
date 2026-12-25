@@ -175,6 +175,31 @@ try {
   assert.equal(page.url(), base + "/app");
   assert.equal(await page.inputValue("#link"), reel);
   assert.equal(requests, 0);
+  // Check the rendered page, not the machine-readable JSON-LD.
+  for (const slug of ["give-a-video-to-claude", "x-video-transcript", "instagram-reel-transcript", "youtube-shorts-transcript"]) {
+    await page.goto(base + "/guides/" + slug);
+    const controls = page.locator(".hero-copy .copybox").or(page.locator("main code").filter({ hasText: "clerk.discomp.cloud/mcp" }));
+    assert(await controls.evaluateAll(nodes => nodes.length > 0 && nodes.every(node => node.closest("[data-nosnippet]"))));
+    assert(await page.locator(".hero-copy .sub").evaluate(el => !el.closest("[data-nosnippet]")));
+  }
+  // Follow the one-off summary route before sign-in. Reading a guide must not run a job.
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto(base + "/guides/give-a-video-to-claude");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const slug of ["instagram-reel-transcript", "youtube-shorts-transcript"]) {
+      const target = "/guides/" + slug;
+      await page.locator('.hero-copy a[href="' + target + '"]').click();
+      assert.equal(page.url(), base + target);
+      assert(await page.locator("#video-url").isVisible());
+      await page.getByText("Can I share a video straight to Clerk on my phone?").click();
+      assert(await page.locator('details a[href="/app/ios"]').isVisible());
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.goBack();
+    }
+  }
+  assert.equal(requests, 0);
+  console.log("ok - Claude links to both transcript tools, phone help at four widths");
   const openTool = async (slug, label, link) => {
     await page.goto(base + "/guides/" + slug);
     assert.deepEqual(await brand(), landingBrand);
@@ -335,7 +360,8 @@ try {
   await page.getByRole("button", { name: "Copied" }).waitFor();
   assert.equal(await clipboard(), "codex mcp add clerk --url " + base + "/mcp");
   await page.click('a[href="/developers/api"]');
-  await page.locator(".snippet button").last().click();
+  const transcriptExample = page.locator(".snippet").filter({ hasText: base + "/api/transcript" });
+  await transcriptExample.getByRole("button").click();
   await page.getByRole("button", { name: "Copied" }).waitFor();
   const command = await clipboard();
   assert(command.includes(base + "/api/transcript"));
